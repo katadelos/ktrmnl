@@ -468,7 +468,7 @@ class PushStateTests(unittest.TestCase):
         token = power._attempt.refresh
         self.assertFalse(
             content.resume_refresh(
-                RefreshDeadline(token.generation, token.remaining_ms)
+                RefreshDeadline(token.generation, token.remaining_ms, token.state)
             )
         )
         self.assertTrue(content.resume_refresh(token, refresh=True))
@@ -535,11 +535,41 @@ class PushStateTests(unittest.TestCase):
         self.assertTrue(content._timer.isActive())
         self.assertIsNone(content._paused_refresh)
         self.assertIn("Wi-Fi did not become ready", content.status)
-        self.assertEqual(content.state, ContentState.SCHEDULED)
+        self.assertEqual(content.state, ContentState.RETRY_SCHEDULED)
+        self.assertEqual(power.state, PowerState.IDLE)
         wifi.connected = True
         wifi.connectedChanged.emit()
         self.application.processEvents()
         self.assertEqual(len(network.requests), 2)
+
+    def test_rtc_refresh_retries_awake_until_server_responds(self):
+        power, content, _controller, wifi, network, _window = self._ready_power()
+        revision = content.imageRevision
+        power._complete(
+            power._attempt,
+            {"slept_ms": 60000, "sleep_gap_ms": 60000, "reason": "RTC"},
+            None,
+        )
+        wifi.connected = True
+        wifi.connectedChanged.emit()
+        self.assertEqual(len(network.requests), 2)
+        for request_count in (2, 3):
+            network.resultReady.emit(
+                network.requests[-1][0], DisplayFetchFailure("offline", "timed out")
+            )
+            power._automatic_suspend()
+            self.assertEqual(power.state, PowerState.IDLE)
+            self.assertFalse(power._settle.isActive())
+            self.assertEqual(content.imageRevision, revision)
+            self.assertTrue(content._timer.isActive())
+            content._timer.timeout.emit()
+            self.assertEqual(len(network.requests), request_count + 1)
+        image = content.config.path.parent / "display.png"
+        network.resultReady.emit(
+            network.requests[-1][0], DisplayFetchResult(image, 180, "", 1, 1)
+        )
+        self.assertEqual(power.state, PowerState.SETTLING)
+        self.assertEqual(content._timer.interval(), 180000)
 
     def test_mode_change_cancels_the_post_wake_network_wait(self):
         power, content, _controller, wifi, network, _window = self._ready_power()

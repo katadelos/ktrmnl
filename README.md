@@ -112,7 +112,8 @@ authentication; use them on a trusted local network.
   have one. The frontlight is off by default.
 - **Sleep between updates** lets supported readers sleep between TRMNL or
   local-image updates while keeping the last image on screen. The reader wakes
-  for the next update. The power button also provides manual sleep and wake.
+  for the next update. If a TRMNL refresh fails, ktrmnl stays awake and retries
+  until the refresh succeeds. The power button also provides manual sleep and wake.
 - **HTTP push and Interrupt keep the reader awake** to receive content. They
   cannot receive anything while the reader is asleep.
 - **System** lets you change the language, dashboard name, and low-battery

@@ -46,6 +46,7 @@ class ContentState(Enum):
     WAITING_NETWORK = auto()
     FETCHING = auto()
     SCHEDULED = auto()
+    RETRY_SCHEDULED = auto()
     PAUSED = auto()
     CLOSED = auto()
 
@@ -54,6 +55,7 @@ class ContentState(Enum):
 class RefreshDeadline:
     generation: int
     remaining_ms: int
+    state: ContentState
 
 
 @dataclass(frozen=True)
@@ -217,7 +219,7 @@ class ContentController(QObject):
         self, state: ContentState, *, delay_ms: Optional[int] = None
     ) -> None:
         """Leave the old state's timers and context before publishing the new state."""
-        if state is self._state and state is not ContentState.SCHEDULED:
+        if state is self._state and delay_ms is None:
             return
         if self._state is ContentState.CLOSED:
             raise RuntimeError("Content is closed")
@@ -229,7 +231,7 @@ class ContentController(QObject):
         if state not in {ContentState.WAITING_NETWORK, ContentState.FETCHING}:
             self._request = None
         self._state = state
-        if state is ContentState.SCHEDULED:
+        if delay_ms is not None:
             self._timer.start(max(1, delay_ms))
         elif state is ContentState.WAITING_NETWORK:
             self._network_ready_timer.start()
@@ -343,10 +345,10 @@ class ContentController(QObject):
 
     def pause_refresh(self) -> Optional[RefreshDeadline]:
         """Transfer a scheduled refresh to power; only this exact token can resume it."""
-        if self._state is not ContentState.SCHEDULED:
+        if self._state not in {ContentState.SCHEDULED, ContentState.RETRY_SCHEDULED}:
             return None
         self._paused_refresh = RefreshDeadline(
-            self._generation, max(0, self._timer.remainingTime())
+            self._generation, max(0, self._timer.remainingTime()), self._state
         )
         self._transition(ContentState.PAUSED)
         return self._paused_refresh
@@ -364,7 +366,7 @@ class ContentController(QObject):
         if refresh or remaining <= 0:
             self.refresh()
         else:
-            self._schedule_ms(remaining)
+            self._transition(token.state, delay_ms=remaining)
         return True
 
     def refresh_paused(self, token: Optional[RefreshDeadline]) -> bool:
@@ -375,13 +377,15 @@ class ContentController(QObject):
             and token.generation == self._generation
         )
 
-    def _schedule_ms(self, milliseconds: int) -> None:
-        if self._state is ContentState.CLOSED:
-            return
-        self._transition(ContentState.SCHEDULED, delay_ms=milliseconds)
-
     def _schedule(self, seconds: int) -> None:
-        self._schedule_ms(max(1, min(86400, int(seconds))) * 1000)
+        self._transition(
+            ContentState.SCHEDULED, delay_ms=max(1, min(86400, seconds)) * 1000
+        )
+
+    def _schedule_retry(self) -> None:
+        self._transition(
+            ContentState.RETRY_SCHEDULED, delay_ms=self.config.retry_interval * 1000
+        )
 
     def _trmnl_configuration_error(self) -> str:
         if not self.config.base_url:
@@ -427,7 +431,7 @@ class ContentController(QObject):
         if self._state is ContentState.WAITING_NETWORK:
             self._poll_network_ready()
         elif (
-            self._state is ContentState.SCHEDULED
+            self._state is ContentState.RETRY_SCHEDULED
             and self._mode in {ContentMode.TRMNL, ContentMode.INTERRUPT}
             and self._presentation_state is PresentationState.OFFLINE
             and self.wifi.connected
@@ -446,7 +450,7 @@ class ContentController(QObject):
         elif time.monotonic() >= self._network_ready_deadline:
             self._set_status("Display offline: Wi-Fi did not become ready")
             self._set_presentation_state(PresentationState.OFFLINE)
-            self._schedule(self.config.retry_interval)
+            self._schedule_retry()
 
     def _submit_network_request(self) -> None:
         request = self._request
@@ -480,12 +484,12 @@ class ContentController(QObject):
             )
             self._set_status(prefix + outcome.detail)
             self._set_presentation_state(outcome.presentation_state)
-            self._schedule(self.config.retry_interval)
+            self._schedule_retry()
             return
         if not isinstance(outcome, DisplayFetchResult):
             self._set_status("Display error: invalid worker result")
             self._set_presentation_state(PresentationState.ERROR)
-            self._schedule(self.config.retry_interval)
+            self._schedule_retry()
             return
         if outcome.friendly_id and not self._store_friendly_id(outcome.friendly_id):
             LOGGER.warning("content fetched but TRMNL friendly ID was not saved")
@@ -532,7 +536,7 @@ class ContentController(QObject):
             else:
                 self._set_status("No local images: " + str(directory))
             self._set_presentation_state(PresentationState.EMPTY)
-            self._schedule(self.config.retry_interval)
+            self._schedule_retry()
             return
         attempts = len(paths)
         last_error = ""
@@ -556,7 +560,7 @@ class ContentController(QObject):
         self._clear_image()
         self._set_status("Local image error: " + (last_error or "no decodable images"))
         self._set_presentation_state(PresentationState.ERROR)
-        self._schedule(self.config.retry_interval)
+        self._schedule_retry()
 
     def _refresh_http_push(self) -> None:
         latest = self._inbox.latest_image()
