@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 from urllib.parse import urljoin
 
 from PyQt5.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
@@ -56,13 +56,6 @@ class RefreshDeadline:
     generation: int
     remaining_ms: int
     state: ContentState
-
-
-@dataclass(frozen=True)
-class ContentRequest:
-    generation: int
-    url: str
-    headers: Dict[str, str]
 
 
 class ContentController(QObject):
@@ -117,7 +110,6 @@ class ContentController(QObject):
         self._state = ContentState.STOPPED
         self._generation = 0
         self._paused_refresh: Optional[RefreshDeadline] = None
-        self._request: Optional[ContentRequest] = None
         self._network_ready_deadline = 0.0
         self._overlay = InterruptOverlay(self)
         self._overlay.changed.connect(self.interruptChanged)
@@ -228,8 +220,6 @@ class ContentController(QObject):
         self._network_ready_timer.stop()
         if state is not ContentState.PAUSED:
             self._paused_refresh = None
-        if state not in {ContentState.WAITING_NETWORK, ContentState.FETCHING}:
-            self._request = None
         self._state = state
         if delay_ms is not None:
             self._timer.start(max(1, delay_ms))
@@ -402,21 +392,12 @@ class ContentController(QObject):
             self._consume_latest_interrupt()
             return
         self._generation += 1
-        self._request = ContentRequest(
-            self._generation,
-            urljoin(self.config.base_url.rstrip("/") + "/", "api/display"),
-            display_headers(self.config, self.device, self.wifi),
-        )
-        self._set_status("TRMNL content request active.")
         self._set_presentation_state(PresentationState.LOADING)
-        if self.wifi is None or self.wifi.connected:
-            self._submit_network_request()
-        else:
-            self._network_ready_deadline = (
-                time.monotonic() + self._NETWORK_READY_TIMEOUT_SECONDS
-            )
-            self._transition(ContentState.WAITING_NETWORK)
-            self._set_status("Waiting for Wi-Fi. Connect in Network settings.")
+        self._network_ready_deadline = (
+            time.monotonic() + self._NETWORK_READY_TIMEOUT_SECONDS
+        )
+        self._transition(ContentState.WAITING_NETWORK)
+        self._poll_network_ready()
         self._consume_latest_interrupt()
 
     def _consume_latest_interrupt(self) -> None:
@@ -445,30 +426,33 @@ class ContentController(QObject):
     def _poll_network_ready(self) -> None:
         if self._state is not ContentState.WAITING_NETWORK:
             return
-        if self.wifi.connected:
-            self._submit_network_request()
-        elif time.monotonic() >= self._network_ready_deadline:
+        if self.wifi is None or self.wifi.connected:
+            mac = self.device.mac_address()
+            # The PW1 driver publishes wlan0 before its ready event installs the MAC.
+            if mac and mac != "00:00:00:00:00:00":
+                self._submit_network_request(mac)
+                return
+        if time.monotonic() >= self._network_ready_deadline:
             self._set_status("Display offline: Wi-Fi did not become ready")
             self._set_presentation_state(PresentationState.OFFLINE)
             self._schedule_retry()
+        else:
+            self._set_status("Waiting for Wi-Fi. Connect in Network settings.")
 
-    def _submit_network_request(self) -> None:
-        request = self._request
+    def _submit_network_request(self, mac: str) -> None:
+        base = self.config.base_url.rstrip("/") + "/"
         self._transition(ContentState.FETCHING)
-        setup_url = ""
-        if not self.config.friendly_id:
-            setup_url = urljoin(self.config.base_url.rstrip("/") + "/", "api/setup")
+        self._set_status("TRMNL content request active.")
         self._network.fetch_display(
-            request.generation, request.url, request.headers, setup_url
+            self._generation,
+            urljoin(base, "api/display"),
+            display_headers(self.config, self.device, self.wifi, mac),
+            "" if self.config.friendly_id else urljoin(base, "api/setup"),
         )
 
     @pyqtSlot(int, object)
     def _network_result(self, generation: int, outcome: object) -> None:
-        if (
-            self._state is not ContentState.FETCHING
-            or self._request is None
-            or generation != self._request.generation
-        ):
+        if self._state is not ContentState.FETCHING or generation != self._generation:
             return
         if isinstance(outcome, DisplayFetchFailure):
             LOGGER.warning(

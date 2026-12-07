@@ -513,8 +513,20 @@ class PushStateTests(unittest.TestCase):
         self.assertEqual(len(network.requests), 1)
         controller.setUiState("menu")
         self.assertEqual(content.state, ContentState.WAITING_NETWORK)
-        wifi.connected = True
-        wifi.connectedChanged.emit()
+        with patch.object(
+            content.device,
+            "mac_address",
+            side_effect=["", "00:00:00:00:00:00", "02:12:34:56:78:9a"],
+        ) as read_mac:
+            content._poll_network_ready()
+            read_mac.assert_not_called()
+            wifi.connected = True
+            wifi.connectedChanged.emit()
+            content._poll_network_ready()
+            self.assertEqual(content.state, ContentState.WAITING_NETWORK)
+            self.assertEqual(len(network.requests), 1)
+            content._poll_network_ready()
+            self.assertEqual(network.requests[-1][1][1]["ID"], "02:12:34:56:78:9a")
         wifi.connectedChanged.emit()
         self.application.processEvents()
         self.assertEqual(len(network.requests), 2)
@@ -676,12 +688,12 @@ class PushStateTests(unittest.TestCase):
                 Path(temporary) / "config.json", defaults={"base_url": ""}
             )
             device = _Device()
-            headers = display_headers(config, device, None)
+            headers = display_headers(config, device, None, device.mac_address())
             self.assertEqual(
                 (headers["png-width"], headers["png-height"]), ("800", "600")
             )
             config.set("rotation", 90, persist=False)
-            headers = display_headers(config, device, None)
+            headers = display_headers(config, device, None, device.mac_address())
             self.assertEqual(
                 (headers["png-width"], headers["png-height"]), ("600", "800")
             )
@@ -691,11 +703,17 @@ class PushStateTests(unittest.TestCase):
             config = KtrmnlConfig(Path(temporary) / "config.json")
             device = _Device()
             device.battery_available = False
-            self.assertNotIn("battery-percent", display_headers(config, device, None))
+            self.assertNotIn(
+                "battery-percent",
+                display_headers(config, device, None, device.mac_address()),
+            )
             device.battery_available = True
             device.battery_percent = 0
             self.assertEqual(
-                display_headers(config, device, None)["battery-percent"], "0"
+                display_headers(config, device, None, device.mac_address())[
+                    "battery-percent"
+                ],
+                "0",
             )
 
     def test_completion_from_old_mode_cannot_publish(self) -> None:

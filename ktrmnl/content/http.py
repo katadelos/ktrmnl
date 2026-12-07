@@ -382,7 +382,7 @@ class RequestsWorker(QObject):
                 self._state = WorkerState.CLOSED
 
 
-def display_headers(config, device, wifi) -> Dict[str, str]:
+def display_headers(config, device, wifi, mac: str) -> Dict[str, str]:
     try:
         battery = device.battery()
         battery_percent = (
@@ -392,10 +392,6 @@ def display_headers(config, device, wifi) -> Dict[str, str]:
         )
     except Exception:
         battery_percent = None
-    try:
-        identifier = str(device.mac_address() or "00:00:00:00:00:00")
-    except Exception:
-        identifier = "00:00:00:00:00:00"
     width, height = logical_display_size(device, config.rotation)
     rssi = int(getattr(wifi, "signalStrength", 0) or 0)
     headers = {
@@ -403,7 +399,7 @@ def display_headers(config, device, wifi) -> Dict[str, str]:
         "png-width": str(width),
         "png-height": str(height),
         "rssi": str(rssi),
-        "ID": identifier,
+        "ID": mac,
         "User-Agent": "ktrmnl/" + __version__,
     }
     if battery_percent is not None:

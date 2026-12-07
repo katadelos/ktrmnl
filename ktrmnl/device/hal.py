@@ -114,7 +114,7 @@ class EreaderClient:
         }
 
     def mac_address(self) -> str:
-        return self.device()["mac_address"]
+        return self._device.get_identity().wifi_mac
 
     def wifi_interface(self) -> str:
         return self._device.get_identity().wifi_interface
