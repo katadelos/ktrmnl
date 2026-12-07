@@ -12,7 +12,7 @@ Rectangle {
     property int selectedIndex: 0
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
-    signal activated(string itemId)
+    signal activated(var item)
     signal choiceRequested(string itemId, var value)
     signal selectionRequested(int index)
     signal backRequested()
@@ -44,7 +44,7 @@ Rectangle {
         else if (choice && ["select", "right", "left"].includes(action))
             cycleRequested(item.id, action === "left" ? -1 : 1)
         else if (action === "select" || action === "right") {
-            if (menuItemSelectable(selectedIndex)) activated(item.id)
+            if (menuItemSelectable(selectedIndex)) activated(item)
         } else if (["left", "back", "menu"].includes(action)) backRequested()
         else if (action === "home") closeRequested()
     }
@@ -281,10 +281,10 @@ Rectangle {
                 anchors.fill: parent
                 theme: root.theme
                 enabled: menuRow.selectable && menuRow.itemKind !== "choice"
-                actionData: ({row: menuRow.rowIndex, itemId: String(menuRow.itemData.id)})
+                actionData: ({row: menuRow.rowIndex, item: root.items[menuRow.rowIndex]})
                 onTriggered: function(data) {
                     root.selectionRequested(data.row)
-                    root.activated(data.itemId)
+                    root.activated(data.item)
                 }
             }
         }

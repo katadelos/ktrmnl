@@ -126,6 +126,14 @@ class KtrmnlController(QObject):
     def menuItems(self):
         return self._menu.items
 
+    @pyqtProperty(str, notify=menuItemsChanged)
+    def menuTitle(self):
+        return self._menu.title
+
+    @pyqtSlot(str, result=str)
+    def menuParent(self, page):
+        return self._menu.parent_page(page)
+
     @pyqtProperty(bool, constant=True)
     def qtBackendAvailable(self) -> bool:
         return self._menu.qt_backend_available

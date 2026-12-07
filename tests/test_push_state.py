@@ -988,7 +988,7 @@ class PushStateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             menu_path = root / "menu.json"
-            menu_path.write_text('{"pages":{"root":[]}}', encoding="utf-8")
+            menu_path.write_text('{"pages":{"root":{"items":[]}}}', encoding="utf-8")
             config = KtrmnlConfig(root / "config.json", defaults={"base_url": ""})
             device = _Device()
             wifi = _Wifi()
@@ -1023,7 +1023,7 @@ class PushStateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             menu_path = root / "menu.json"
-            menu_path.write_text('{"pages":{"root":[]}}', encoding="utf-8")
+            menu_path.write_text('{"pages":{"root":{"items":[]}}}', encoding="utf-8")
             config = KtrmnlConfig(
                 root / "config.json",
                 defaults={"base_url": "", "content_source": "interrupt"},
@@ -1057,14 +1057,14 @@ class PushStateTests(unittest.TestCase):
             root = Path(temporary)
             menu_path = root / "menu.json"
             menu_path.write_text(
-                '{"pages":{"content":['
+                '{"pages":{"content":{"items":['
                 '{"id":"setting-content-source"},'
                 '{"id":"setting-device-id"},'
                 '{"id":"setting-base-url"},'
                 '{"id":"setting-api-key"},'
                 '{"id":"setting-local-directory"},'
                 '{"id":"setting-local-refresh"},'
-                '{"id":"setting-local-shuffle"}]}}',
+                '{"id":"setting-local-shuffle"}]}}}',
                 encoding="utf-8",
             )
             config = KtrmnlConfig(
@@ -1223,9 +1223,9 @@ class PushStateTests(unittest.TestCase):
             root = Path(temporary)
             menu_path = root / "menu.json"
             menu_path.write_text(
-                '{"pages":{"root":['
+                '{"pages":{"root":{"items":['
                 '{"id":"status","label":"Status"},'
-                '{"id":"exit","label":"Exit ktrmnl"}]}}',
+                '{"id":"exit","label":"Exit ktrmnl"}]}}}',
                 encoding="utf-8",
             )
 
@@ -1267,8 +1267,8 @@ class PushStateTests(unittest.TestCase):
             image_path.write_bytes(PNG_1X1)
             menu_path = root / "menu.json"
             menu_path.write_text(
-                '{"pages":{"system":['
-                '{"id":"show-trmnl-id","label":"Show TRMNL ID"}]}}',
+                '{"pages":{"system":{"items":['
+                '{"id":"show-trmnl-id","label":"Show TRMNL ID"}]}}}',
                 encoding="utf-8",
             )
             config = KtrmnlConfig(
@@ -1351,8 +1351,8 @@ class PushStateTests(unittest.TestCase):
             root = Path(temporary)
             menu_path = root / "menu.json"
             menu_path.write_text(
-                '{"pages":{"system":['
-                '{"id":"setting-device-name","label":"Device name"}]}}',
+                '{"pages":{"system":{"items":['
+                '{"id":"setting-device-name","label":"Device name"}]}}}',
                 encoding="utf-8",
             )
             config = KtrmnlConfig(root / "config.json", defaults={"base_url": ""})
@@ -1391,7 +1391,7 @@ class PushStateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             menu_path = root / "menu.json"
-            menu_path.write_text('{"pages":{"root":[]}}', encoding="utf-8")
+            menu_path.write_text('{"pages":{"root":{"items":[]}}}', encoding="utf-8")
             config = KtrmnlConfig(root / "config.json", defaults={"base_url": ""})
             device, wifi = _Device(), _Wifi()
             wifi.connected = False

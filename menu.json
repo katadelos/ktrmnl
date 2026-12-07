@@ -1,52 +1,81 @@
 {
   "pages": {
-    "start": [
-      {"id": "mode-trmnl", "labelKey": "mode.trmnl", "label": "TRMNL", "detailKey": "onboarding.mode_trmnl", "detail": ""},
-      {"id": "mode-interrupt", "labelKey": "mode.interrupt", "label": "Interrupt", "detailKey": "onboarding.mode_interrupt", "detail": ""},
-      {"id": "mode-local", "labelKey": "mode.local_images", "label": "Local images", "detailKey": "onboarding.mode_local", "detail": ""},
-      {"id": "mode-push", "labelKey": "mode.http_push", "label": "HTTP push", "detailKey": "onboarding.mode_push", "detail": ""},
-      {"id": "exit", "labelKey": "menu.exit", "label": "Exit ktrmnl", "detail": ""}
-    ],
-    "root": [
-      {"id": "content-settings", "labelKey": "page.content", "label": "Content", "detail": ""},
-      {"id": "display-settings", "labelKey": "page.display", "label": "Display", "detail": ""},
-      {"id": "wifi-settings", "labelKey": "page.network", "label": "Network", "detail": ""},
-      {"id": "system-settings", "labelKey": "page.system", "label": "System", "detail": ""},
-      {"id": "refresh", "labelKey": "status.refresh", "label": "Refresh", "detail": ""},
-      {"id": "identify", "labelKey": "menu.identify", "label": "Identify device", "detail": ""},
-      {"id": "exit", "labelKey": "menu.exit", "label": "Exit ktrmnl", "detail": ""}
-    ],
-    "content": [
-      {"id": "setting-content-source", "labelKey": "setting.content_source", "label": "Content source", "detail": ""},
-      {"id": "setting-service", "labelKey": "setting.service", "label": "Service", "detail": ""},
-      {"id": "setting-device-id", "labelKey": "setting.device_id", "label": "Device ID", "detail": ""},
-      {"id": "setting-base-url", "labelKey": "setting.server_url", "label": "Server URL", "detail": ""},
-      {"id": "setting-api-key", "labelKey": "setting.api_token", "label": "API token", "detail": ""},
-      {"id": "setting-local-directory", "labelKey": "setting.local_directory", "label": "Local image directory", "detail": ""},
-      {"id": "setting-local-refresh", "labelKey": "setting.local_refresh", "label": "Local image refresh interval", "detail": ""},
-      {"id": "setting-local-shuffle", "labelKey": "setting.local_shuffle", "label": "Shuffle local images", "detail": ""}
-    ],
-    "display": [
-      {"id": "setting-rotation", "labelKey": "setting.rotation", "label": "Rotation", "detail": ""},
-      {"id": "setting-full-refresh-interval", "labelKey": "setting.full_refresh_interval", "label": "Full refresh interval", "detail": ""},
-      {"id": "setting-frontlight", "labelKey": "setting.frontlight", "label": "Frontlight", "detail": ""},
-      {"id": "setting-frontlight-brightness", "labelKey": "setting.frontlight_brightness", "label": "Brightness", "detail": ""},
-      {"id": "setting-sleep", "labelKey": "setting.sleep_between", "label": "Sleep between refreshes", "detail": ""},
-      {"id": "setting-dark-mode", "labelKey": "setting.dark_mode", "label": "Dark mode", "detail": ""},
-      {"id": "setting-qt-backend", "labelKey": "setting.qt_backend", "label": "Qt backend", "detail": ""}
-    ],
-    "wifi-settings": [
-      {"id": "status", "labelKey": "status.title", "label": "Status", "detail": ""},
-      {"id": "wifi-setup", "labelKey": "menu.wifi.select_network", "label": "Select Wi-Fi network", "detail": ""},
-      {"id": "setting-retry-interval", "labelKey": "setting.retry_interval", "label": "Retry interval", "detail": ""}
-    ],
-    "system": [
-      {"id": "setting-device-name", "labelKey": "setting.device_name", "label": "Dashboard name", "detail": ""},
-      {"id": "language", "labelKey": "language.title", "label": "Language", "detail": ""},
-      {"id": "show-trmnl-id", "labelKey": "menu.show_trmnl_id", "label": "Show TRMNL ID", "detail": ""},
-      {"id": "show-wifi-mac", "labelKey": "system.wifi_mac", "label": "Wi-Fi MAC address", "detail": ""},
-      {"id": "setting-battery-threshold", "labelKey": "setting.battery_threshold", "label": "Low battery warning", "detail": ""},
-      {"id": "clear-config", "labelKey": "config.reset", "label": "Reset app settings", "detail": ""}
-    ]
+    "start": {
+      "titleKey": "page.select_mode",
+      "items": [
+        {"id": "mode-trmnl", "labelKey": "mode.trmnl", "label": "TRMNL", "detailKey": "onboarding.mode_trmnl", "detail": "", "mode": "trmnl"},
+        {"id": "mode-interrupt", "labelKey": "mode.interrupt", "label": "Interrupt", "detailKey": "onboarding.mode_interrupt", "detail": "", "mode": "interrupt"},
+        {"id": "mode-local", "labelKey": "mode.local_images", "label": "Local images", "detailKey": "onboarding.mode_local", "detail": "", "mode": "local_images"},
+        {"id": "mode-push", "labelKey": "mode.http_push", "label": "HTTP push", "detailKey": "onboarding.mode_push", "detail": "", "mode": "http_push"},
+        {"id": "exit", "labelKey": "menu.exit", "label": "Exit ktrmnl", "detail": ""}
+      ]
+    },
+    "root": {
+      "parent": "dashboard",
+      "items": [
+        {"id": "content-settings", "labelKey": "page.content", "label": "Content", "detail": "", "destination": "content"},
+        {"id": "display-settings", "labelKey": "page.display", "label": "Display", "detail": "", "destination": "display"},
+        {"id": "wifi-settings", "labelKey": "page.network", "label": "Network", "detail": "", "destination": "wifi-settings"},
+        {"id": "system-settings", "labelKey": "page.system", "label": "System", "detail": "", "destination": "system"},
+        {"id": "refresh", "labelKey": "status.refresh", "label": "Refresh", "detail": ""},
+        {"id": "identify", "labelKey": "menu.identify", "label": "Identify device", "detail": ""},
+        {"id": "exit", "labelKey": "menu.exit", "label": "Exit ktrmnl", "detail": ""}
+      ]
+    },
+    "content": {
+      "parent": "root",
+      "titleKey": "page.content",
+      "items": [
+        {"id": "setting-content-source", "labelKey": "setting.content_source", "label": "Content source", "detail": ""},
+        {"id": "setting-service", "labelKey": "setting.service", "label": "Service", "detail": ""},
+        {"id": "setting-device-id", "labelKey": "setting.device_id", "label": "Device ID", "detail": ""},
+        {"id": "setting-base-url", "labelKey": "setting.server_url", "label": "Server URL", "detail": ""},
+        {"id": "setting-api-key", "labelKey": "setting.api_token", "label": "API token", "detail": ""},
+        {"id": "setting-local-directory", "labelKey": "setting.local_directory", "label": "Local image directory", "detail": ""},
+        {"id": "setting-local-refresh", "labelKey": "setting.local_refresh", "label": "Local image refresh interval", "detail": ""},
+        {"id": "setting-local-shuffle", "labelKey": "setting.local_shuffle", "label": "Shuffle local images", "detail": ""}
+      ]
+    },
+    "display": {
+      "parent": "root",
+      "titleKey": "page.display",
+      "items": [
+        {"id": "setting-rotation", "labelKey": "setting.rotation", "label": "Rotation", "detail": ""},
+        {"id": "setting-full-refresh-interval", "labelKey": "setting.full_refresh_interval", "label": "Full refresh interval", "detail": ""},
+        {"id": "setting-frontlight", "labelKey": "setting.frontlight", "label": "Frontlight", "detail": ""},
+        {"id": "setting-frontlight-brightness", "labelKey": "setting.frontlight_brightness", "label": "Brightness", "detail": ""},
+        {"id": "setting-sleep", "labelKey": "setting.sleep_between", "label": "Sleep between refreshes", "detail": ""},
+        {"id": "setting-dark-mode", "labelKey": "setting.dark_mode", "label": "Dark mode", "detail": ""},
+        {"id": "setting-qt-backend", "labelKey": "setting.qt_backend", "label": "Qt backend", "detail": ""}
+      ]
+    },
+    "wifi-settings": {
+      "parent": "root",
+      "titleKey": "page.network",
+      "items": [
+        {"id": "status", "labelKey": "status.title", "label": "Status", "detail": "", "destination": "status"},
+        {"id": "wifi-setup", "labelKey": "menu.wifi.select_network", "label": "Select Wi-Fi network", "detail": "", "destination": "wifi"},
+        {"id": "setting-retry-interval", "labelKey": "setting.retry_interval", "label": "Retry interval", "detail": ""}
+      ]
+    },
+    "system": {
+      "parent": "root",
+      "titleKey": "page.system",
+      "items": [
+        {"id": "setting-device-name", "labelKey": "setting.device_name", "label": "Dashboard name", "detail": ""},
+        {"id": "language", "labelKey": "language.title", "label": "Language", "detail": "", "destination": "language"},
+        {"id": "show-trmnl-id", "labelKey": "menu.show_trmnl_id", "label": "Show TRMNL ID", "detail": "", "destination": "trmnl-id"},
+        {"id": "show-wifi-mac", "labelKey": "system.wifi_mac", "label": "Wi-Fi MAC address", "detail": "", "destination": "wifi-mac"},
+        {"id": "setting-battery-threshold", "labelKey": "setting.battery_threshold", "label": "Low battery warning", "detail": ""},
+        {"id": "clear-config", "labelKey": "config.reset", "label": "Reset app settings", "detail": ""}
+      ]
+    },
+    "status": {"parent": "wifi-settings"},
+    "wifi": {"parent": "wifi-settings"},
+    "language": {"parent": "system"},
+    "trmnl-id": {"parent": "system"},
+    "wifi-mac": {"parent": "system"},
+    "wifi-password": {"parent": "wifi"},
+    "wifi-connect": {"parent": "wifi"}
   }
 }

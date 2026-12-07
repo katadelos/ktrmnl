@@ -101,16 +101,6 @@ FocusScope {
         return translator.format(String(key), values)
     }
 
-    function titleForPage(page) {
-        if (page === "start") return translatedText("page.select_mode")
-        if (page === "root") return "ktrmnl"
-        if (page === "content") return translatedText("page.content")
-        if (page === "display") return translatedText("page.display")
-        if (page === "wifi-settings") return translatedText("page.network")
-        if (page === "system") return translatedText("page.system")
-        return "ktrmnl"
-    }
-
     function modeLabel(mode) {
         if (mode === "trmnl") return translatedText("mode.trmnl")
         if (mode === "interrupt") return translatedText("mode.interrupt")
@@ -127,11 +117,6 @@ FocusScope {
             }
         }
         languageIndex = 0
-    }
-
-    function openLanguageMenu() {
-        syncLanguageIndex()
-        openMenu("language")
     }
 
     function chooseLanguage(language) {
@@ -187,12 +172,6 @@ FocusScope {
         overlay = AppView.ClearConfig
     }
 
-    function showTrmnlId() {
-        if (!controller || String(controller.friendlyId || "").length === 0)
-            return
-        showScreen("trmnl-id")
-    }
-
     function resolveAppOverlay(index) {
         if (index === 0) overlay = AppView.NoOverlay
         else if (controller.clearConfig()) showFirstRunPreview()
@@ -224,6 +203,8 @@ FocusScope {
         showScreen(page)
         if (activePage === settingsMenu) controller.openMenuPage(page)
         if (page === "wifi") wifiBackend.scan()
+        if (page === "status") controller.refreshDeviceStatus()
+        if (page === "language") syncLanguageIndex()
         if (page === "wifi-password") {
             keyboardLayer.begin({
                 editorTitle: translatedText("wifi.password"), secret: true, maximumLength: 64,
@@ -234,16 +215,9 @@ FocusScope {
         }
     }
 
-    readonly property var menuParents: ({
-        "language": "system", "status": "wifi-settings", "wifi": "wifi-settings",
-        "wifi-password": "wifi", "wifi-connect": "wifi"
-    })
-
     function backFromMenu() {
-        if (activePage === identifierPage) openMenu("system")
-        else if (menuPage === "root") closeMenu()
-        else if (menuPage === "start") controller.requestExit()
-        else openMenu(menuParents[menuPage] || "root")
+        if (menuPage === "start") controller.requestExit()
+        else openMenu(controller.menuParent(menuPage))
     }
 
     function closeMenu() { showScreen("dashboard") }
@@ -342,33 +316,18 @@ FocusScope {
             openMenu("wifi-connect")
     }
 
-    function activate(itemId) {
-        if (itemId === "mode-trmnl") chooseMode("trmnl")
-        else if (itemId === "mode-interrupt") chooseMode("interrupt")
-        else if (itemId === "mode-local") chooseMode("local_images")
-        else if (itemId === "mode-push") chooseMode("http_push")
-        else if (itemId === "change-mode") openMenu("start")
-        else if (itemId === "content-settings") openMenu("content")
-        else if (itemId === "display-settings") openMenu("display")
-        else if (itemId === "wifi-settings") openMenu("wifi-settings")
-        else if (itemId === "system-settings") openMenu("system")
-        else if (itemId === "refresh") {
+    function activate(item) {
+        if (item.destination) openMenu(item.destination)
+        else if (item.mode) chooseMode(item.mode)
+        else if (item.id === "refresh") {
             closeMenu()
             controller.refresh()
-        } else if (itemId === "identify") {
+        } else if (item.id === "identify") {
             controller.identify()
             closeMenu()
-        } else if (itemId === "status") {
-            controller.refreshDeviceStatus()
-            openMenu("status")
-        } else if (itemId === "wifi-setup") openMenu("wifi")
-        else if (itemId === "language") openLanguageMenu()
-        else if (itemId === "show-trmnl-id") showTrmnlId()
-        else if (itemId === "show-wifi-mac") showScreen("wifi-mac")
-        else if (itemId === "clear-config") showClearConfigConfirmation()
-        else if (itemId === "exit") controller.requestExit()
-        else if (itemId.indexOf("setting-") === 0) openSetting(itemId)
-        else if (itemId === "back") backFromMenu()
+        } else if (item.id === "clear-config") showClearConfigConfirmation()
+        else if (item.id === "exit") controller.requestExit()
+        else openSetting(item.id)
     }
 
     // Raw reader buttons are described in physical axes. Qt keyboard events
@@ -572,7 +531,7 @@ FocusScope {
         visible: root.activePage === settingsMenu
         theme: theme
         translator: root.translator
-        title: root.titleForPage(root.menuPage)
+        title: root.controller.menuTitle
         headerDetail: root.menuPage === "root" && root.controller.batteryPercent >= 0
                       ? root.controller.batteryPercent + "%" : ""
         hint: root.controller.settingError || (root.menuPage === "display" && root.controller.qtBackendAvailable
@@ -582,7 +541,7 @@ FocusScope {
         items: root.controller.menuItems
         selectedIndex: root.menuIndex
         onSelectionRequested: function(index) { if (visible) root.menuIndex = index }
-        onActivated: function(itemId) { root.activate(itemId) }
+        onActivated: function(item) { root.activate(item) }
         onCloseRequested: root.closeMenu()
         onCycleRequested: function(itemId, direction) { root.cycleChoice(itemId, direction) }
         onChoiceRequested: function(itemId, value) { root.applyChoice(itemId, value) }

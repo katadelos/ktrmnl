@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
+from typing import Dict, Mapping, Optional
 
 from PyQt5.QtCore import QLocale
 
@@ -149,16 +149,6 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
     "setting-device-name": {"key": "device_name", "kind": "text"},
 }
 
-_SUBMENU_ITEMS = {
-    "content-settings",
-    "display-settings",
-    "wifi-settings",
-    "system-settings",
-    "status",
-    "wifi-setup",
-    "language",
-}
-
 
 class SettingsMenu:
     """Build localized menu rows and editor definitions from configuration."""
@@ -184,24 +174,20 @@ class SettingsMenu:
         self.items = []
 
     @staticmethod
-    def _load_menu(path: Path) -> Dict[str, List[Dict[str, str]]]:
+    def _load_menu(path: Path) -> dict:
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
             pages = payload.get("pages", {})
             if isinstance(pages, dict):
-                return {
-                    str(name): [dict(item) for item in items if isinstance(item, dict)]
-                    for name, items in pages.items()
-                    if isinstance(items, list)
-                }
+                return pages
         except (OSError, ValueError, TypeError):
             pass
-        return {"root": []}
+        return {}
 
     def refresh(self) -> None:
         self.items = [
             dict(item)
-            for item in self._menu_pages.get(self._menu_page, [])
+            for item in self._menu_pages.get(self._menu_page, {}).get("items", [])
             if self._menu_item_is_available(item)
         ]
         for item in self.items:
@@ -220,7 +206,7 @@ class SettingsMenu:
                     item["checked"] = bool(self.config.get(str(spec["key"])))
                 if spec["kind"] == "choice":
                     item["choices"] = self._choices(spec, self._setting_value(spec))
-            elif item_id in _SUBMENU_ITEMS:
+            elif "destination" in item:
                 item["kind"] = "submenu"
             else:
                 item["kind"] = "action"
@@ -391,6 +377,14 @@ class SettingsMenu:
                 }
             )
         return choices
+
+    @property
+    def title(self):
+        key = self._menu_pages.get(self._menu_page, {}).get("titleKey")
+        return self._t(key, key) if key else "ktrmnl"
+
+    def parent_page(self, page):
+        return self._menu_pages.get(page, {}).get("parent", "root")
 
     def open(self, page: str) -> None:
         if page not in self._menu_pages:
