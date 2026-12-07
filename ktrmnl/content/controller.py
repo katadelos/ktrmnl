@@ -76,7 +76,7 @@ class ContentController(QObject):
     friendlyIdChanged = pyqtSignal()
     identifyAssignedChanged = pyqtSignal()
     stateChanged = pyqtSignal()
-    _pushPublished = pyqtSignal(object)
+    _pushPublished = pyqtSignal()
     _interruptPublished = pyqtSignal(object)
 
     _NETWORK_READY_TIMEOUT_SECONDS = 30.0
@@ -102,6 +102,7 @@ class ContentController(QObject):
         self._network.resultReady.connect(self._network_result)
         self._local_images = LocalImages(config, random_source)
         self._inbox = PushInbox()
+        self._displayed_push_sequence = 0
         self._push_images = PushImageStore(
             push_runtime_dir if push_runtime_dir is not None else Path("/tmp/ktrmnl")
         )
@@ -129,7 +130,7 @@ class ContentController(QObject):
         self._network_ready_timer = QTimer(self)
         self._network_ready_timer.setInterval(250)
         self._network_ready_timer.timeout.connect(self._poll_network_ready)
-        self._pushPublished.connect(self._receive_push)
+        self._pushPublished.connect(self._refresh_http_push)
         self._interruptPublished.connect(self._receive_interrupt)
         if self.wifi is not None and hasattr(self.wifi, "connectedChanged"):
             self.wifi.connectedChanged.connect(self._network_connection_changed)
@@ -288,6 +289,7 @@ class ContentController(QObject):
             self.hasContentChanged.emit()
 
     def _clear_image(self) -> None:
+        self._displayed_push_sequence = 0
         if self._image_source:
             self._image_source = ""
             self._showing_identify = False
@@ -651,9 +653,15 @@ class ContentController(QObject):
         self._schedule_retry()
 
     def _refresh_http_push(self) -> None:
+        if (
+            self._state is ContentState.CLOSED
+            or self._mode is not ContentMode.HTTP_PUSH
+        ):
+            return
         latest = self._inbox.latest_image()
         if latest is not None:
-            self._display_push(latest)
+            if latest.sequence != self._displayed_push_sequence:
+                self._display_push(latest)
             return
         self._clear_image()
         self._set_status("No pushed image. Send POST /push/image.")
@@ -669,17 +677,8 @@ class ContentController(QObject):
         item = self._inbox.publish_image(
             image_bytes, filename=filename, content_type=content_type
         )
-        self._pushPublished.emit(item)
+        self._pushPublished.emit()
         return item
-
-    @pyqtSlot(object)
-    def _receive_push(self, item: object) -> None:
-        if (
-            self._state is not ContentState.CLOSED
-            and isinstance(item, PushImage)
-            and self._mode is ContentMode.HTTP_PUSH
-        ):
-            self._display_push(item)
 
     def _display_push(self, item: PushImage) -> None:
         try:
@@ -689,6 +688,7 @@ class ContentController(QObject):
                 PresentationState.ERROR, "Image could not be displayed.", "Push error: "
             )
             return
+        self._displayed_push_sequence = item.sequence
         self._set_image(destination, "aspect_fit")
         self._set_status(f"Pushed image #{item.sequence}.")
         self._set_presentation_state(PresentationState.READY)

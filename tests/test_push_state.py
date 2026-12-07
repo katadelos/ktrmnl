@@ -956,6 +956,15 @@ class PushStateTests(unittest.TestCase):
             self.assertEqual(item.sequence, 1)
             self.assertTrue(content.hasContent)
             self.assertEqual(content.presentationState, "ready")
+            revision = content.imageRevision
+            with ThreadPoolExecutor(1) as sender:
+                for _ in range(2):
+                    sender.submit(content.publishPushImage, PNG_1X1).result()
+            self.application.processEvents()
+            self.assertEqual(content.status, "Pushed image #3.")
+            self.assertEqual(content.imageRevision, revision + 1)
+            content.refresh()
+            self.assertEqual(content.imageRevision, revision + 1)
             transient = list((root / "runtime").glob("push-current-*.png"))
             self.assertEqual(len(transient), 1)
             content.close()
