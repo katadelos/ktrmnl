@@ -189,30 +189,18 @@ FocusScope {
                 font.pixelSize: Math.round(23 * root.hostScale)
             }
 
-            Rectangle {
+            SimulatorButton {
+                panel: root
                 anchors.right: parent.right
                 anchors.rightMargin: Math.round(14 * root.hostScale)
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.round(38 * root.hostScale)
                 height: width
                 radius: width / 2
-                color: closeArea.pressed ? root.inkColor : root.cardColor
-                border.color: root.lineColor
-                border.width: 1
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "×"
-                    color: closeArea.pressed ? root.selectedInk : root.inkColor
-                    font.family: root.bodyFont
-                    font.pixelSize: Math.round(24 * root.hostScale)
-                }
-
-                MouseArea {
-                    id: closeArea
-                    anchors.fill: parent
-                    onClicked: root.hidePanel()
-                }
+                label: "×"
+                font.family: root.bodyFont
+                font.pixelSize: Math.round(24 * root.hostScale)
+                onClicked: root.hidePanel()
             }
         }
 
@@ -229,26 +217,15 @@ FocusScope {
             Repeater {
                 model: ["Controls", "All settings"]
 
-                Rectangle {
+                SimulatorButton {
+                    panel: root
                     width: (tabs.width - tabs.spacing) / 2
                     height: tabs.height
+                    selected: root.activeTab === index
                     radius: Math.round(9 * root.hostScale)
-                    color: root.activeTab === index ? root.selectedColor : root.cardColor
-                    border.color: root.activeTab === index ? root.selectedColor : root.lineColor
-                    border.width: 1
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData
-                        color: root.activeTab === index ? root.selectedInk : root.inkColor
-                        font.family: root.headingFont
-                        font.pixelSize: Math.round(15 * root.hostScale)
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.activeTab = index
-                    }
+                    label: modelData
+                    font.pixelSize: Math.round(15 * root.hostScale)
+                    onClicked: root.activeTab = index
                 }
             }
         }
@@ -294,29 +271,14 @@ FocusScope {
                     height: Math.round(39 * root.hostScale)
                     spacing: Math.round(6 * root.hostScale)
 
-                    Rectangle {
+                    SimulatorButton {
+                        panel: root
                         width: Math.round(44 * root.hostScale)
                         height: languageChoices.height
-                        radius: Math.round(8 * root.hostScale)
-                        color: previousLanguageArea.pressed
-                               ? root.inkColor : root.cardColor
-                        border.color: root.lineColor
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "‹"
-                            color: previousLanguageArea.pressed
-                                   ? root.selectedInk : root.inkColor
-                            font.family: root.bodyFont
-                            font.pixelSize: Math.round(22 * root.hostScale)
-                        }
-
-                        MouseArea {
-                            id: previousLanguageArea
-                            anchors.fill: parent
-                            onClicked: root.cycleLanguage(-1)
-                        }
+                        label: "‹"
+                        font.family: root.bodyFont
+                        font.pixelSize: Math.round(22 * root.hostScale)
+                        onClicked: root.cycleLanguage(-1)
                     }
 
                     Rectangle {
@@ -344,29 +306,14 @@ FocusScope {
                         }
                     }
 
-                    Rectangle {
+                    SimulatorButton {
+                        panel: root
                         width: Math.round(44 * root.hostScale)
                         height: languageChoices.height
-                        radius: Math.round(8 * root.hostScale)
-                        color: nextLanguageArea.pressed
-                               ? root.inkColor : root.cardColor
-                        border.color: root.lineColor
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "›"
-                            color: nextLanguageArea.pressed
-                                   ? root.selectedInk : root.inkColor
-                            font.family: root.bodyFont
-                            font.pixelSize: Math.round(22 * root.hostScale)
-                        }
-
-                        MouseArea {
-                            id: nextLanguageArea
-                            anchors.fill: parent
-                            onClicked: root.cycleLanguage(1)
-                        }
+                        label: "›"
+                        font.family: root.bodyFont
+                        font.pixelSize: Math.round(22 * root.hostScale)
+                        onClicked: root.cycleLanguage(1)
                     }
                 }
 
@@ -448,28 +395,15 @@ FocusScope {
                             {"label": "HD  1072 × 1448", "width": 1072, "height": 1448}
                         ]
 
-                        Rectangle {
-                            readonly property bool selected: displayBackend.nativeWidth === modelData.width
-                                                             && displayBackend.nativeHeight === modelData.height
+                        SimulatorButton {
+                            panel: root
                             width: (resolutionPresets.width - resolutionPresets.spacing) / 2
                             height: Math.round(39 * root.hostScale)
-                            radius: Math.round(8 * root.hostScale)
-                            color: selected ? root.selectedColor : root.cardColor
-                            border.color: selected ? root.selectedColor : root.lineColor
-                            border.width: 1
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData.label
-                                color: parent.selected ? root.selectedInk : root.inkColor
-                                font.family: root.bodyFont
-                                font.pixelSize: Math.round(14 * root.hostScale)
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: root.setResolution(modelData.width, modelData.height)
-                            }
+                            selected: displayBackend.nativeWidth === modelData.width
+                                      && displayBackend.nativeHeight === modelData.height
+                            label: modelData.label
+                            font.family: root.bodyFont
+                            onClicked: root.setResolution(modelData.width, modelData.height)
                         }
                     }
                 }
@@ -545,30 +479,14 @@ FocusScope {
                         }
                     }
 
-                    Rectangle {
+                    SimulatorButton {
+                        panel: root
                         id: applyResolution
                         width: Math.round(62 * root.hostScale)
                         height: parent.height
-                        radius: Math.round(8 * root.hostScale)
-                        color: applyResolutionArea.pressed ? root.inkColor : root.cardColor
                         border.color: root.inkColor
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Apply"
-                            color: applyResolutionArea.pressed ? root.selectedInk : root.inkColor
-                            font.family: root.headingFont
-                            font.pixelSize: Math.round(14 * root.hostScale)
-                        }
-
-                        MouseArea {
-                            id: applyResolutionArea
-                            anchors.fill: parent
-                            onClicked: root.setResolution(
-                                parseInt(widthInput.text), parseInt(heightInput.text)
-                            )
-                        }
+                        label: "Apply"
+                        onClicked: root.setResolution(parseInt(widthInput.text), parseInt(heightInput.text))
                     }
                 }
 
@@ -601,14 +519,7 @@ FocusScope {
                     maximumValue: 5.0
                     step: 0.1
                     defaultValue: controls.defaultTextScale
-                    uiScale: root.hostScale
-                    cardColor: root.cardColor
-                    inkColor: root.inkColor
-                    secondaryColor: root.secondaryColor
-                    lineColor: root.lineColor
-                    selectedInk: root.selectedInk
-                    headingFont: root.headingFont
-                    bodyFont: root.bodyFont
+                    panel: root
                     onValueRequested: function(value) { controls.setTextScale(value) }
                 }
 
@@ -621,14 +532,7 @@ FocusScope {
                     maximumValue: 4.0
                     step: 0.1
                     defaultValue: controls.defaultRowHeightScale
-                    uiScale: root.hostScale
-                    cardColor: root.cardColor
-                    inkColor: root.inkColor
-                    secondaryColor: root.secondaryColor
-                    lineColor: root.lineColor
-                    selectedInk: root.selectedInk
-                    headingFont: root.headingFont
-                    bodyFont: root.bodyFont
+                    panel: root
                     onValueRequested: function(value) { controls.setRowHeightScale(value) }
                 }
 
@@ -641,14 +545,7 @@ FocusScope {
                     maximumValue: 0.75
                     step: 0.05
                     defaultValue: controls.defaultKeyboardHeightRatio
-                    uiScale: root.hostScale
-                    cardColor: root.cardColor
-                    inkColor: root.inkColor
-                    secondaryColor: root.secondaryColor
-                    lineColor: root.lineColor
-                    selectedInk: root.selectedInk
-                    headingFont: root.headingFont
-                    bodyFont: root.bodyFont
+                    panel: root
                     onValueRequested: function(value) {
                         controls.setKeyboardHeightRatio(value)
                     }
@@ -672,27 +569,14 @@ FocusScope {
                     Repeater {
                         model: [0, 90, 180, 270]
 
-                        Rectangle {
-                            readonly property bool selected: controller.rotation === modelData
+                        SimulatorButton {
+                            panel: root
                             width: (rotationChoices.width - rotationChoices.spacing * 3) / 4
                             height: rotationChoices.height
-                            radius: Math.round(8 * root.hostScale)
-                            color: selected ? root.selectedColor : root.cardColor
-                            border.color: selected ? root.selectedColor : root.lineColor
-                            border.width: 1
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData + "°"
-                                color: parent.selected ? root.selectedInk : root.inkColor
-                                font.family: root.bodyFont
-                                font.pixelSize: Math.round(14 * root.hostScale)
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: controller.applySetting("setting-rotation", modelData)
-                            }
+                            selected: controller.rotation === modelData
+                            label: modelData + "°"
+                            font.family: root.bodyFont
+                            onClicked: controller.applySetting("setting-rotation", modelData)
                         }
                     }
                 }
@@ -703,49 +587,21 @@ FocusScope {
                     height: Math.round(42 * root.hostScale)
                     spacing: Math.round(7 * root.hostScale)
 
-                    Rectangle {
+                    SimulatorButton {
+                        panel: root
                         width: (displayActions.width - displayActions.spacing) / 2
                         height: parent.height
-                        radius: Math.round(8 * root.hostScale)
-                        color: controller.darkMode ? root.selectedColor : root.cardColor
-                        border.color: controller.darkMode ? root.selectedColor : root.lineColor
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: controller.darkMode ? "Dark mode on" : "Dark mode off"
-                            color: controller.darkMode ? root.selectedInk : root.inkColor
-                            font.family: root.headingFont
-                            font.pixelSize: Math.round(14 * root.hostScale)
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: controller.toggleDarkMode()
-                        }
+                        selected: controller.darkMode
+                        label: controller.darkMode ? "Dark mode on" : "Dark mode off"
+                        onClicked: controller.toggleDarkMode()
                     }
 
-                    Rectangle {
+                    SimulatorButton {
+                        panel: root
                         width: (displayActions.width - displayActions.spacing) / 2
                         height: parent.height
-                        radius: Math.round(8 * root.hostScale)
-                        color: refreshArea.pressed ? root.inkColor : root.cardColor
-                        border.color: root.lineColor
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Refresh content"
-                            color: refreshArea.pressed ? root.selectedInk : root.inkColor
-                            font.family: root.headingFont
-                            font.pixelSize: Math.round(14 * root.hostScale)
-                        }
-
-                        MouseArea {
-                            id: refreshArea
-                            anchors.fill: parent
-                            onClicked: controller.refresh()
-                        }
+                        label: "Refresh content"
+                        onClicked: controller.refresh()
                     }
                 }
 
@@ -783,26 +639,13 @@ FocusScope {
                     Repeater {
                         model: [wifiBackend.radioPowered ? "Radio on" : "Radio off", "Scan"]
 
-                        Rectangle {
+                        SimulatorButton {
+                            panel: root
                             width: (wifiActions.width - wifiActions.spacing) / 2
                             height: wifiActions.height
-                            radius: Math.round(8 * root.hostScale)
-                            readonly property bool selected: index === 0 && wifiBackend.radioPowered
-                            color: selected ? root.selectedColor : root.cardColor
-                            border.color: selected ? root.selectedColor : root.lineColor
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData
-                                color: parent.selected ? root.selectedInk : root.inkColor
-                                font.family: root.headingFont
-                                font.pixelSize: Math.round(14 * root.hostScale)
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: index === 0 ? controller.toggleWifi() : wifiBackend.scan()
-                            }
+                            selected: index === 0 && wifiBackend.radioPowered
+                            label: modelData
+                            onClicked: index === 0 ? controller.toggleWifi() : wifiBackend.scan()
                         }
                     }
 
@@ -884,27 +727,14 @@ FocusScope {
                             {"label": "HTTP push", "value": "http_push"}
                         ]
 
-                        Rectangle {
-                            readonly property bool selected: contentModel.mode === modelData.value
+                        SimulatorButton {
+                            panel: root
                             width: (modeChoices.width - modeChoices.spacing) / 2
                             height: Math.round(40 * root.hostScale)
-                            radius: Math.round(8 * root.hostScale)
-                            color: selected ? root.selectedColor : root.cardColor
-                            border.color: selected ? root.selectedColor : root.lineColor
-                            border.width: 1
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData.label
-                                color: parent.selected ? root.selectedInk : root.inkColor
-                                font.family: root.bodyFont
-                                font.pixelSize: Math.round(14 * root.hostScale)
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: controller.setMode(modelData.value)
-                            }
+                            selected: contentModel.mode === modelData.value
+                            label: modelData.label
+                            font.family: root.bodyFont
+                            onClicked: controller.setMode(modelData.value)
                         }
                     }
                 }
@@ -933,27 +763,12 @@ FocusScope {
                             {"label": "Status", "page": "status"}
                         ]
 
-                        Rectangle {
+                        SimulatorButton {
+                            panel: root
                             width: (pageChoices.width - pageChoices.spacing) / 2
                             height: Math.round(40 * root.hostScale)
-                            radius: Math.round(8 * root.hostScale)
-                            color: pageArea.pressed ? root.inkColor : root.cardColor
-                            border.color: root.lineColor
-                            border.width: 1
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData.label
-                                color: pageArea.pressed ? root.selectedInk : root.inkColor
-                                font.family: root.headingFont
-                                font.pixelSize: Math.round(14 * root.hostScale)
-                            }
-
-                            MouseArea {
-                                id: pageArea
-                                anchors.fill: parent
-                                onClicked: root.openPage(modelData.page)
-                            }
+                            label: modelData.label
+                            onClicked: root.openPage(modelData.page)
                         }
                     }
                 }

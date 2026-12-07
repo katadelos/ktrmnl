@@ -84,8 +84,6 @@ Window {
                 root.setSimulatorFirstRun(true)
                 return
             }
-            if (page === "status")
-                ktrmnl.refreshDeviceStatus()
             appView.openMenu(page)
         }
 
