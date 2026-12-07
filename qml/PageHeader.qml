@@ -5,12 +5,17 @@ Item {
     property var theme
     property string title: ""
     property alias detail: detailLabel.text
-    property bool backVisible: false
+    property bool backVisible: true
     readonly property bool showBack: backVisible && theme.touchAvailable
     readonly property int backSlotWidth: Math.round(28 * theme.scale)
     readonly property int backTitleGap: Math.round(8 * theme.scale)
     signal backRequested()
 
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.top: parent.top
+    anchors.leftMargin: theme.outerMargin
+    anchors.rightMargin: theme.outerMargin
     height: theme.headerHeight + theme.headerTopInset
 
     Text {
@@ -88,11 +93,8 @@ Item {
         }
     }
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: root.theme.divider
+    RowDivider {
         color: root.theme.ink
+        height: root.theme.divider
     }
 }

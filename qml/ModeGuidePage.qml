@@ -15,12 +15,8 @@ Rectangle {
 
     PageHeader {
         id: header
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: root.theme.outerMargin
-        anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
+        backVisible: false
         title: Strings.text("onboarding.modes_title")
     }
 
@@ -73,12 +69,10 @@ Rectangle {
                     elide: Text.ElideRight
                 }
 
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: index < 3 ? root.theme.divider : 0
+                RowDivider {
                     color: root.theme.ink
+                    height: root.theme.divider
+                    visible: index < 3
                 }
             }
         }

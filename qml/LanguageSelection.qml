@@ -38,11 +38,6 @@ Rectangle {
 
     PageHeader {
         id: header
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: root.theme.outerMargin
-        anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
         backVisible: !root.onboarding
         onBackRequested: root.backRequested()
@@ -124,11 +119,7 @@ Rectangle {
                                 visible: languageCell.currentLanguage && (!root.onboarding || !root.theme.touchAvailable)
                             }
 
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: 1
+                            RowDivider {
                                 color: root.theme.ink
                                 visible: index < 3
                             }

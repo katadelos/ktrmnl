@@ -23,13 +23,7 @@ Rectangle {
 
     PageHeader {
         id: header
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: root.theme.outerMargin
-        anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
-        backVisible: true
         onBackRequested: root.backRequested()
         title: Strings.text("status.title")
     }
@@ -86,13 +80,7 @@ Rectangle {
                         horizontalAlignment: Text.AlignLeft
                     }
 
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: root.theme.ink
-                    }
+                    RowDivider { color: root.theme.ink }
                 }
             }
         }

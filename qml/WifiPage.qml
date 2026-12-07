@@ -70,14 +70,8 @@ Rectangle {
 
     PageHeader {
         id: header
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: root.theme.outerMargin
-        anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
         title: root.pageTitle()
-        backVisible: true
         onBackRequested: root.backRequested()
     }
 
@@ -148,13 +142,7 @@ Rectangle {
                     + (network.saved ? " · " + Strings.text("detail.stored") : "")
                 color: selected ? root.theme.selectedPaper : root.theme.paper
 
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: 1
-                    color: root.theme.ink
-                }
+                RowDivider { color: root.theme.ink }
 
                 Column {
                     anchors.left: parent.left

@@ -25,14 +25,8 @@ Rectangle {
 
     PageHeader {
         id: header
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.leftMargin: root.theme.outerMargin
-        anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
         title: Strings.text("onboarding.choose_service")
-        backVisible: true
         onBackRequested: root.backRequested()
     }
 

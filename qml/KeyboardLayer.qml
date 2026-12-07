@@ -52,13 +52,7 @@ Item {
 
     PageHeader {
         id: editorHeader
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: root.theme.outerMargin
-        anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
-        backVisible: true
         onBackRequested: root.cancelRequested()
         title: String(root.definition.editorTitle || "")
     }
