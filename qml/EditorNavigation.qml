@@ -46,6 +46,18 @@ QtObject {
     }
 
     function handleAction(action) {
+        if (action === "keyboard") {
+            toggleKeyboard()
+            return true
+        }
+        if (action === "back" || action === "menu") {
+            cancelRequested()
+            return true
+        }
+        if (action === "backspace") {
+            keypad.erase()
+            return true
+        }
         if (action !== "left" && action !== "right" && action !== "up"
                 && action !== "down" && action !== "select") return false
         theme.inputMode = Theme.Navigation

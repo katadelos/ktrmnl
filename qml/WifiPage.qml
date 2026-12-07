@@ -62,12 +62,29 @@ Rectangle {
             passwordField.editor.forceActiveFocus()
         })
     }
-    function toggleKeyboard() {
-        navigation.toggleKeyboard()
-    }
     function dismissKeyboard() { navigation.focusActions() }
     function handleKeyboardAction(action) {
         return navigation.handleAction(action)
+    }
+    function handleAction(action) {
+        if (page === "wifi-connect") {
+            if (action === "select" || action === "right") {
+                if (!activateConnectionAction()) backRequested()
+            } else if (action === "back" || action === "left" || action === "menu") backRequested()
+            return
+        }
+        if (action === "up" && networkCount > 0)
+            selectionRequested(Math.max(0, Math.min(selectedIndex - 1, networkCount - 1)))
+        else if (action === "down" && selectedIndex < scanIndex)
+            selectionRequested(selectedIndex + 1)
+        else if (action === "left" && selectedIndex === backIndex)
+            selectionRequested(scanIndex)
+        else if (action === "right" && selectedIndex === scanIndex)
+            selectionRequested(backIndex)
+        else if (action === "select" || (action === "right" && selectedIndex < scanIndex))
+            networkActivated(selectedIndex)
+        else if (action === "back" || action === "menu" || (action === "left" && selectedIndex < scanIndex))
+            backRequested()
     }
     function activateConnectionAction() {
         if (!wifiBackend.passwordEditable || wifiBackend.connecting) return false

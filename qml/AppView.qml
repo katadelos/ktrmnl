@@ -438,18 +438,16 @@ FocusScope {
         return action
     }
 
-    function handleAction(action, physicalAxes) {
+    function handleAction(action) {
+        if (!controller.handleInput(action))
+            navigate(action)
+    }
+
+    function navigate(action) {
         if (action === "up" || action === "down" || action === "left"
                 || action === "right" || action === "select" || action === "menu"
                 || action === "back" || action === "home" || action === "keyboard")
             theme.inputMode = Theme.Navigation
-
-        if (lowBatteryWarningActive) {
-            controller.dismissLowBatteryWarning()
-            return
-        }
-
-        if (physicalAxes) action = orientedAction(action)
 
         if (modeGuideActive) {
             if (action === "select" || action === "right")
@@ -482,7 +480,6 @@ FocusScope {
             }
             return
         }
-        if (controller.handleInput(action)) return
 
         if (!menuOpen) {
             if (contentView.handleAction(action)) return
@@ -491,74 +488,12 @@ FocusScope {
             return
         }
 
-        if (settingEditing) {
-            if (action === "keyboard") keyboardLayer.toggleKeyboard()
-            else if (action === "back" || action === "menu") closeEditor()
-            else if (action === "backspace") keyboardLayer.deletePreviousCharacter()
-            else if (action === "up" || action === "down" || action === "left"
-                     || action === "right" || action === "select") {
-                var settingHandled = keyboardLayer.handleKeyboardAction(action)
-                if (!settingHandled && !keyboardLayer.keyboardVisible
-                        && (action === "select" || action === "right"))
-                    keyboardLayer.saveValue()
-                else if (!settingHandled && !keyboardLayer.keyboardVisible
-                         && action === "left")
-                    closeEditor()
-            }
+        if (textEditor) {
+            textEditor.handleKeyboardAction(action)
             return
         }
-
-        if (menuPage === "wifi") {
-            if (action === "up") {
-                if (menuIndex >= wifiPage.scanIndex) {
-                    if (wifiPage.networkCount > 0)
-                        menuIndex = wifiPage.networkCount - 1
-                } else {
-                    menuIndex = Math.max(0, menuIndex - 1)
-                }
-            } else if (action === "down") {
-                if (menuIndex < wifiPage.networkCount - 1)
-                    menuIndex += 1
-                else if (menuIndex < wifiPage.networkCount)
-                    menuIndex = wifiPage.scanIndex
-            } else if (action === "left") {
-                if (menuIndex === wifiPage.backIndex)
-                    menuIndex = wifiPage.scanIndex
-                else if (menuIndex < wifiPage.scanIndex)
-                    openMenu("wifi-settings")
-            } else if (action === "right") {
-                if (menuIndex === wifiPage.scanIndex)
-                    menuIndex = wifiPage.backIndex
-                else if (menuIndex < wifiPage.scanIndex)
-                    selectWifiIndex(menuIndex)
-            } else if (action === "select") {
-                selectWifiIndex(menuIndex)
-            } else if (action === "back" || action === "menu") {
-                openMenu("wifi-settings")
-            }
-            return
-        }
-
-        if (menuPage === "wifi-password") {
-            if (action === "keyboard") wifiPage.toggleKeyboard()
-            else if (action === "back" || action === "menu") openMenu("wifi")
-            else if (action === "backspace") wifiPage.deletePreviousCharacter()
-            else if (action === "up" || action === "down" || action === "left"
-                     || action === "right" || action === "select") {
-                var wifiHandled = wifiPage.handleKeyboardAction(action)
-                if (!wifiHandled && !wifiPage.keyboardVisible
-                        && (action === "select" || action === "right"))
-                    wifiPage.submitPassword()
-                else if (!wifiHandled && !wifiPage.keyboardVisible && action === "left")
-                    openMenu("wifi")
-            }
-            return
-        }
-
-        if (menuPage === "wifi-connect") {
-            if (action === "select" || action === "right") {
-                if (!wifiPage.activateConnectionAction()) openMenu("wifi")
-            } else if (action === "back" || action === "left" || action === "menu") openMenu("wifi")
+        if (menuPage === "wifi" || menuPage === "wifi-connect") {
+            wifiPage.handleAction(action)
             return
         }
 
@@ -600,46 +535,38 @@ FocusScope {
         forceActiveFocus()
     }
 
+    readonly property var keyActions: ({
+        [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Left]: "left", [Qt.Key_Right]: "right",
+        [Qt.Key_Return]: "select", [Qt.Key_Enter]: "select", [Qt.Key_Space]: "select",
+        [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back",
+        [Qt.Key_M]: "menu", [Qt.Key_R]: "next", [Qt.Key_Home]: "home"
+    })
+    readonly property var textEditor: screen === AppView.WifiPassword ? wifiPage
+                                      : settingEditing ? keyboardLayer : null
+
     Keys.onPressed: function(event) {
-        if (event.key === Qt.Key_Up) root.handleAction("up", false)
-        else if (event.key === Qt.Key_Down) root.handleAction("down", false)
-        else if (event.key === Qt.Key_Left) root.handleAction("left", false)
-        else if (event.key === Qt.Key_Right) root.handleAction("right", false)
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.handleAction("select", false)
-        else if (event.key === Qt.Key_Space && root.menuOpen && root.menuPage === "wifi-password") wifiPage.insertText(" ")
-        else if (event.key === Qt.Key_Space && root.settingEditing) keyboardLayer.insertText(" ")
-        else if (event.key === Qt.Key_Space) root.handleAction("select", false)
-        else if (event.key === Qt.Key_Escape) root.handleAction("back", false)
-        else if (event.key === Qt.Key_Backspace && root.menuOpen && root.menuPage === "wifi-password") wifiPage.deletePreviousCharacter()
-        else if (event.key === Qt.Key_Backspace && root.settingEditing) keyboardLayer.deletePreviousCharacter()
-        else if (event.key === Qt.Key_Backspace) root.handleAction("back", false)
-        else if (root.menuOpen && root.menuPage === "wifi-password"
-                 && event.text.length > 0
-                 && event.text.charCodeAt(0) >= 32
-                 && !(event.modifiers & Qt.ControlModifier)
-                 && !(event.modifiers & Qt.MetaModifier))
-            wifiPage.insertText(event.text)
-        else if (root.settingEditing
-                 && event.text.length > 0
-                 && event.text.charCodeAt(0) >= 32
-                 && !(event.modifiers & Qt.ControlModifier)
-                 && !(event.modifiers & Qt.MetaModifier))
-            keyboardLayer.insertText(event.text)
-        else if (event.key === Qt.Key_M) root.handleAction("menu", false)
-        else if (event.key === Qt.Key_R) root.handleAction("next", false)
-        else if (event.key === Qt.Key_Home) root.handleAction("home", false)
+        if (controller.handleInput("key")) {
+            event.accepted = true
+            return
+        }
+        if (textEditor && event.key === Qt.Key_Backspace)
+            textEditor.deletePreviousCharacter()
+        else if (textEditor && event.key === Qt.Key_Space)
+            textEditor.insertText(" ")
+        else if (textEditor && event.text.length && event.text.charCodeAt(0) >= 32
+                 && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)))
+            textEditor.insertText(event.text)
+        else if (keyActions[event.key])
+            navigate(keyActions[event.key])
         else return
         event.accepted = true
     }
 
     Connections {
         target: root.inputBackend
-        function onActionReceived(action) { root.handleAction(action, true) }
+        function onActionReceived(action) { root.navigate(root.orientedAction(action)) }
         function onTextReceived(text) {
-            if (root.menuOpen && root.menuPage === "wifi-password")
-                wifiPage.insertText(text)
-            else if (root.settingEditing)
-                keyboardLayer.insertText(text)
+            if (root.textEditor) root.textEditor.insertText(text)
         }
     }
 

@@ -37,9 +37,6 @@ Item {
 
     function insertText(text) { keyboard.insert(String(text)) }
     function deletePreviousCharacter() { keyboard.erase() }
-    function toggleKeyboard() {
-        navigation.toggleKeyboard()
-    }
     function handleKeyboardAction(action) {
         return navigation.handleAction(action)
     }

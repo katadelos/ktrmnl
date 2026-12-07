@@ -20,7 +20,7 @@ Window {
 
     function openMenu(page) { appView.openMenu(page) }
     function closeMenu() { appView.closeMenu() }
-    function handleAction(action) { appView.handleAction(action, false) }
+    function handleAction(action) { appView.handleAction(action) }
 
     AppView {
         id: appView

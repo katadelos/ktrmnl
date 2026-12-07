@@ -223,11 +223,9 @@ class HeadlessController(QObject):
                 str(request["ssid"]), str(request.get("password", ""))
             )
         elif action == "key":
-            if not self.controller.handleInput("key"):
-                self._key(request["key"], str(request.get("text", "")))
+            self._key(request["key"], str(request.get("text", "")))
         elif action == "tap":
-            if not self.controller.handleInput("tap"):
-                self._tap(float(request["x"]), float(request["y"]))
+            self._tap(float(request["x"]), float(request["y"]))
         elif action in {
             "up",
             "down",
@@ -238,23 +236,9 @@ class HeadlessController(QObject):
             "menu",
             "next",
             "home",
+            "keyboard",
+            "backspace",
         }:
-            if self.controller.handleInput(str(action)):
-                return
-            self._key(
-                {
-                    "up": "Up",
-                    "down": "Down",
-                    "left": "Left",
-                    "right": "Right",
-                    "select": "Enter",
-                    "back": "Escape",
-                    "menu": "M",
-                    "next": "R",
-                    "home": "Home",
-                }[str(action)]
-            )
-        elif action in {"keyboard", "backspace"}:
             QMetaObject.invokeMethod(
                 root,
                 "handleAction",
