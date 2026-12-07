@@ -535,43 +535,44 @@ class ContentController(QObject):
     def _network_result(self, generation: int, outcome: object) -> None:
         if self._state is not ContentState.FETCHING or generation != self._generation:
             return
-        if isinstance(outcome, SetupIdentity):
-            error = self._accept_setup_identity(outcome)
-            if error is None:
+        if isinstance(outcome, DisplayFetchResult):
+            self._display_received(outcome)
+        elif isinstance(outcome, SetupIdentity):
+            failure = self._accept_setup_identity(outcome)
+            if failure is None:
                 self._transition(ContentState.IDLE)
                 self.refresh()
-                return
-            outcome = error
-        if isinstance(outcome, DisplayFetchFailure) and outcome.presentation_state in {
-            PresentationState.PAIRING,
-            PresentationState.WRONG_DEVICE,
-        }:
-            self._set_status(outcome.detail)
-            self._set_presentation_state(outcome.presentation_state)
+            else:
+                self._request_failed(failure)
+        elif isinstance(outcome, DisplayFetchFailure):
+            self._request_failed(outcome)
+        else:
+            self._request_failed(DisplayFetchFailure("error", "invalid worker result"))
+
+    def _request_failed(self, failure: DisplayFetchFailure) -> None:
+        state = PresentationState(failure.presentation_state)
+        if state in {PresentationState.PAIRING, PresentationState.WRONG_DEVICE}:
+            self._set_status(failure.detail)
+            self._set_presentation_state(state)
             self._transition(ContentState.IDLE)
             return
-        if isinstance(outcome, DisplayFetchFailure):
-            LOGGER.warning(
-                "TRMNL %s request failed state=%s detail=%s, dashboard retry in %ss",
-                "Identify" if self._identifying else "dashboard",
-                outcome.presentation_state,
-                outcome.detail,
-                self.config.retry_interval,
-            )
-            prefix = (
-                "Display offline: "
-                if outcome.presentation_state == "offline"
-                else "Display error: "
-            )
-            self._set_status(prefix + outcome.detail)
-            self._set_presentation_state(outcome.presentation_state)
-            self._schedule_retry()
-            return
-        if not isinstance(outcome, DisplayFetchResult):
-            self._set_status("Display error: invalid worker result")
-            self._set_presentation_state(PresentationState.ERROR)
-            self._schedule_retry()
-            return
+        LOGGER.warning(
+            "TRMNL %s request failed state=%s detail=%s, dashboard retry in %ss",
+            "Identify" if self._identifying else "dashboard",
+            state.value,
+            failure.detail,
+            self.config.retry_interval,
+        )
+        prefix = (
+            "Display offline: "
+            if state is PresentationState.OFFLINE
+            else "Display error: "
+        )
+        self._set_status(prefix + failure.detail)
+        self._set_presentation_state(state)
+        self._schedule_retry()
+
+    def _display_received(self, outcome: DisplayFetchResult) -> None:
         if outcome.friendly_id and not self._store_friendly_id(outcome.friendly_id):
             LOGGER.warning("content fetched but TRMNL friendly ID was not saved")
         if self._identifying:
@@ -581,17 +582,7 @@ class ContentController(QObject):
                 "TRMNL dashboard received, server refresh interval %ss",
                 outcome.refresh_rate,
             )
-            assigned = outcome.special_function == "identify"
-            if assigned != self.config.get("identify_assigned"):
-                try:
-                    self.config.set("identify_assigned", assigned)
-                except OSError:
-                    LOGGER.warning("Could not save TRMNL Identify assignment")
-                else:
-                    LOGGER.info(
-                        "Identify menu action %s", "enabled" if assigned else "removed"
-                    )
-                    self.identifyAssignedChanged.emit()
+            self._set_identify_assigned(outcome.special_function == "identify")
         if outcome.refresh_rate is not None:
             self._set_refresh_rate(outcome.refresh_rate)
         expected_size = logical_display_size(self.device, self.config.rotation)
@@ -605,22 +596,27 @@ class ContentController(QObject):
         if not self._overlay.active:
             self._set_status("Content updated.")
         self._set_presentation_state(PresentationState.READY)
-        delay = self._refresh_rate or self.config.retry_interval
-        if self._mode is ContentMode.TRMNL and outcome.special_function in {
-            "sleep",
-            "suspend",
-        }:
-            delay = SPECIAL_FUNCTION_SLEEP_SECONDS
-        elif outcome.special_function and outcome.special_function not in {
-            "none",
-            "null",
-            "identify",
-        }:
+        self._schedule(self._next_display_interval(outcome.special_function))
+
+    def _set_identify_assigned(self, assigned: bool) -> None:
+        if assigned == self.config.get("identify_assigned"):
+            return
+        try:
+            self.config.set("identify_assigned", assigned)
+        except OSError:
+            LOGGER.warning("Could not save TRMNL Identify assignment")
+            return
+        LOGGER.info("Identify menu action %s", "enabled" if assigned else "removed")
+        self.identifyAssignedChanged.emit()
+
+    def _next_display_interval(self, special_function: str) -> int:
+        if self._mode is ContentMode.TRMNL and special_function in {"sleep", "suspend"}:
+            return SPECIAL_FUNCTION_SLEEP_SECONDS
+        if special_function not in {"", "none", "null", "identify"}:
             LOGGER.info(
-                "unsupported TRMNL special_function=%r ignored",
-                outcome.special_function,
+                "unsupported TRMNL special_function=%r ignored", special_function
             )
-        self._schedule(delay)
+        return self._refresh_rate or self.config.retry_interval
 
     def _refresh_local_images(self) -> None:
         directory = self._local_images.directory()
