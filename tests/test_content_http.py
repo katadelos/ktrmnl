@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import requests
 from PyQt5.QtCore import QCoreApplication, QEventLoop, QTimer
+from PyQt5.QtTest import QSignalSpy
 from urllib3.exceptions import MaxRetryError, NewConnectionError
 
 from ktrmnl.content.http import (
@@ -158,6 +159,26 @@ class RequestsWorkerTests(unittest.TestCase):
         self.assertLess(submit_duration, 0.05, "fetch_display blocked the caller")
         self.assertEqual(len(outcomes), 1)
         return outcomes[0]
+
+    def test_keep_alive_connections_are_scoped_to_one_refresh(self) -> None:
+        with (
+            _Fixture(_KeepAliveHandler) as fixture,
+            tempfile.TemporaryDirectory() as temporary,
+        ):
+            worker = RequestsWorker(Path(temporary))
+            try:
+                results = QSignalSpy(worker.resultReady)
+                for generation in (1, 2):
+                    worker.fetch_display(generation, fixture.display_url, {})
+                    self.assertTrue(results.wait(2000))
+                    self.assertIsInstance(results[-1][1], DisplayFetchResult)
+                self.assertEqual(fixture.paths, ["/api/display", "/api/image.png"] * 2)
+                first, first_image, second, second_image = fixture.connections
+                self.assertEqual(first, first_image)
+                self.assertEqual(second, second_image)
+                self.assertNotEqual(first, second)
+            finally:
+                worker.close()
 
     def test_wake_reset_opens_a_new_connection_without_replaying_requests(self) -> None:
         with (

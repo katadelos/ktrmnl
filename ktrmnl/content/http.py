@@ -153,10 +153,15 @@ class RequestsWorker(QObject):
         self._submit(generation, self._fetch_setup_identity, setup_url, dict(headers))
 
     def _submit(self, generation, operation, *args) -> None:
+        def run():
+            # Reuse connections within a fetch, then drop them before the idle interval.
+            with self._session:
+                return operation(*args)
+
         with self._lock:
             if self._state is not WorkerState.OPEN:
                 return
-            future = self._executor.submit(operation, *args)
+            future = self._executor.submit(run)
         future.add_done_callback(
             lambda completed: self._finished(generation, completed)
         )
