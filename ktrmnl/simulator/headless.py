@@ -175,17 +175,26 @@ class HeadlessController(QObject):
     def _input(self, request: Dict[str, Any]) -> None:
         action = request.get("action")
         root = self._root()
-        if action == "toggle-menu":
-            if self.controller.handleInput("menu"):
-                return
-            if bool(root.property("menuOpen")):
-                QMetaObject.invokeMethod(root, "closeMenu", Qt.DirectConnection)
-            else:
-                self._open_menu(root, "root")
-        elif action == "open-menu":
-            self._open_menu(root, str(request.get("page", "root")))
-        elif action == "show-first-run":
-            QMetaObject.invokeMethod(root, "showFirstRun", Qt.DirectConnection)
+        commands = {
+            "refresh": self.controller.refresh,
+            "dismiss-interrupt": self.controller.dismissInterrupt,
+            "toggle-dark": self.controller.toggleDarkMode,
+            "toggle-rotation": self.controller.toggleRotation,
+            "toggle-wifi": self.controller.toggleWifi,
+            "scan-wifi": self.wifi.scan,
+            "toggle-menu": lambda: self._toggle_menu(root),
+            "open-menu": lambda: self._open_menu(
+                root, str(request.get("page", "root"))
+            ),
+            "close-menu": lambda: QMetaObject.invokeMethod(
+                root, "closeMenu", Qt.DirectConnection
+            ),
+            "show-first-run": lambda: QMetaObject.invokeMethod(
+                root, "showFirstRun", Qt.DirectConnection
+            ),
+        }
+        if action in commands:
+            commands[action]()
         elif action == "set-first-run":
             QMetaObject.invokeMethod(
                 root,
@@ -193,10 +202,6 @@ class HeadlessController(QObject):
                 Qt.DirectConnection,
                 Q_ARG("QVariant", bool(request.get("active", True))),
             )
-        elif action == "close-menu":
-            QMetaObject.invokeMethod(root, "closeMenu", Qt.DirectConnection)
-        elif action == "refresh":
-            self.controller.refresh()
         elif action == "set-mode":
             self.controller.setMode(str(request["mode"]))
         elif action == "publish-interrupt":
@@ -206,16 +211,6 @@ class HeadlessController(QObject):
                 expires_in=request.get("expires_in", 30),
                 invert=bool(request.get("invert", False)),
             )
-        elif action == "dismiss-interrupt":
-            self.controller.dismissInterrupt()
-        elif action == "toggle-dark":
-            self.controller.toggleDarkMode()
-        elif action == "toggle-rotation":
-            self.controller.toggleRotation()
-        elif action == "toggle-wifi":
-            self.controller.toggleWifi()
-        elif action == "scan-wifi":
-            self.wifi.scan()
         elif action == "wifi-select":
             self.wifi.selectNetwork(str(request["ssid"]))
         elif action == "wifi-connect":
@@ -247,6 +242,14 @@ class HeadlessController(QObject):
             )
         else:
             raise ValueError(f"unknown input action: {action}")
+
+    def _toggle_menu(self, root) -> None:
+        if self.controller.handleInput("menu"):
+            return
+        if root.property("menuOpen"):
+            QMetaObject.invokeMethod(root, "closeMenu", Qt.DirectConnection)
+        else:
+            self._open_menu(root, "root")
 
     def _open_menu(self, root, page: str) -> None:
         if page not in MENU_PAGES:
