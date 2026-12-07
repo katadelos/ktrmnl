@@ -109,6 +109,7 @@
   "setup.done_title": "Konfigurace dokončena",
   "status.signal_strength": "Síla signálu",
   "status.ssid": "SSID",
+  "menu.identify": "Identifikovat zařízení",
   "menu.show_trmnl_id": "Zobrazit ID TRMNL",
   "power.restarting": "ktrmnl se restartuje...",
   "power.rebooting": "ktrmnl se restartuje...",

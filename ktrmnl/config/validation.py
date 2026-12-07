@@ -183,6 +183,7 @@ def validate_value(key: str, value: Any) -> Any:
         "sleep_between_refreshes",
         "local_image_shuffle",
         "first_time_setup_complete",
+        "identify_assigned",
     }:
         return bool(value)
     return value

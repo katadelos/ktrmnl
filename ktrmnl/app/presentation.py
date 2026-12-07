@@ -87,6 +87,10 @@ class ContentPresentation(QObject):
     def imageSource(self) -> str:
         return self._inverted_source()
 
+    @pyqtProperty(bool, notify=imageSourceChanged)
+    def showingIdentify(self) -> bool:
+        return self._source.showingIdentify
+
     @pyqtProperty(int, notify=imageRevisionChanged)
     def imageRevision(self) -> int:
         return int(self._source.imageRevision) + self._preview_revision

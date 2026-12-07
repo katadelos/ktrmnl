@@ -372,6 +372,9 @@ FocusScope {
         else if (itemId === "refresh") {
             closeMenu()
             controller.refresh()
+        } else if (itemId === "identify") {
+            controller.identify()
+            closeMenu()
         } else if (itemId === "status") {
             controller.refreshDeviceStatus()
             openMenu("status")
@@ -729,6 +732,7 @@ FocusScope {
         imageRevision: root.contentModel.imageRevision
         imagePresentation: root.contentModel.imagePresentation
         hasContent: root.contentModel.hasContent
+        showingIdentify: root.contentModel.showingIdentify
         busy: root.contentModel.busy
         presentationState: root.contentModel.presentationState
         statusText: root.contentModel.status
@@ -740,6 +744,10 @@ FocusScope {
         onMenuRequested: {
             theme.inputMode = Theme.Touch
             root.openMenu("root")
+        }
+        onAdvanceRequested: {
+            theme.inputMode = Theme.Touch
+            if (!root.controller.handleInput("tap")) root.contentModel.refresh()
         }
         onContentSettingsRequested: root.openMenu("content")
         onImageFolderRequested: {

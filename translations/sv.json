@@ -109,6 +109,7 @@
   "setup.done_title": "Konfiguration klar",
   "status.signal_strength": "Signalstyrka",
   "status.ssid": "SSID",
+  "menu.identify": "Identifiera enhet",
   "menu.show_trmnl_id": "Visa TRMNL-ID",
   "power.restarting": "Startar om ktrmnl...",
   "power.rebooting": "Startar om ktrmnl...",

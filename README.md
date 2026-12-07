@@ -48,7 +48,7 @@ SDK and opkg installed. Kindle devices must be jailbroken.
    You can reuse a saved network or enter a password on the reader.
 5. To change modes later, open **Content → Content source**.
 
-Tap the display or press **Menu** to open the menu. Touch and physical navigation
+Tap the dashboard or press **Menu** to open the menu. Touch and physical navigation
 buttons are supported; use the direction buttons and **Select** to navigate
 menus and the on-screen keyboard. **Back** returns to the previous page.
 
@@ -70,6 +70,12 @@ the previous connection’s credentials.
 
 Choose **Interrupt** instead if you also want to receive text alerts while
 showing that dashboard. It uses the same server settings.
+
+When the server assigns **Identify** as the device’s special function, open the
+main menu and choose **Identify device** to show the server’s identification
+image. Tap anywhere on that image, or press **Next Page** on Kindle 4, to
+return to the dashboard. Without input, the playlist resumes on the next
+scheduled refresh.
 
 ## Show local images
 

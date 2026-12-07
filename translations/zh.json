@@ -109,6 +109,7 @@
   "setup.done_title": "配置完成",
   "status.signal_strength": "信号强度",
   "status.ssid": "SSID",
+  "menu.identify": "识别设备",
   "menu.show_trmnl_id": "显示 TRMNL ID",
   "power.restarting": "正在重新启动 ktrmnl...",
   "power.rebooting": "正在重新启动 ktrmnl...",

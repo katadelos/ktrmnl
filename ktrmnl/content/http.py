@@ -25,6 +25,7 @@ from ktrmnl.content.images import (
 LOGGER = logging.getLogger("ktrmnl.content")
 CONNECT_TIMEOUT_SECONDS = 3.05
 READ_TIMEOUT_SECONDS = 15.0
+SPECIAL_FUNCTION_HEADER = "Special-Function"
 
 
 def _log_transport_error(operation: str, error: BaseException) -> None:
@@ -60,7 +61,7 @@ def _log_transport_error(operation: str, error: BaseException) -> None:
 @dataclass(frozen=True)
 class DisplayFetchResult:
     path: Path
-    refresh_rate: int
+    refresh_rate: Optional[int]
     special_function: str
     width: int
     height: int
@@ -76,7 +77,7 @@ class DisplayFetchFailure:
 @dataclass(frozen=True)
 class DisplayMetadata:
     image_url: str
-    refresh_rate: int
+    refresh_rate: Optional[int]
     special_function: str
 
 
@@ -204,6 +205,9 @@ class RequestsWorker(QObject):
                 temporary = destination.with_suffix(destination.suffix + ".tmp")
                 temporary.write_bytes(data)
                 temporary.replace(destination)
+            else:
+                # Keep a reused dashboard among the recent images when Identify is fetched.
+                destination.touch()
             self._prune_cache()
         except OSError:
             return DisplayFetchFailure("error", "downloaded image could not be cached")
@@ -321,10 +325,18 @@ class RequestsWorker(QObject):
             return DisplayFetchFailure("error", "TRMNL response is not valid JSON")
         if not isinstance(payload, dict):
             return DisplayFetchFailure("error", "TRMNL response must be a JSON object")
+        identifying = headers.get(SPECIAL_FUNCTION_HEADER) == "identify"
+        if identifying and (
+            payload.get("status", 0) != 0 or payload.get("action") != "identify"
+        ):
+            return DisplayFetchFailure("error", "TRMNL did not confirm Identify")
         image_url = payload.get("image_url")
         if not isinstance(image_url, str) or not image_url.strip():
             return DisplayFetchFailure("error", "TRMNL response has no valid image_url")
         resolved_image_url = urljoin(response.url, image_url.strip())
+        if identifying:
+            # Stock firmware keeps its normal refresh interval after Identify.
+            return DisplayMetadata(resolved_image_url, None, "")
 
         refresh_value = payload.get("refresh_rate")
         if isinstance(refresh_value, bool):

@@ -84,6 +84,7 @@ class KtrmnlController(QObject):
         self.content.modeChanged.connect(self.statusChanged)
         self.content.modeChanged.connect(self._refresh_menu)
         self.content.friendlyIdChanged.connect(self._friendly_id_changed)
+        self.content.identifyAssignedChanged.connect(self._refresh_menu)
         self.wifi.statusChanged.connect(self.statusChanged)
         self.wifi.stateChanged.connect(self.statusChanged)
         if self.translator is not None:
@@ -288,6 +289,10 @@ class KtrmnlController(QObject):
         self.content.refresh()
         self.refreshDeviceStatus()
 
+    @pyqtSlot()
+    def identify(self) -> None:
+        self.content.identify()
+
     @pyqtSlot(str)
     def setMode(self, mode: str) -> None:
         self.content.setMode(mode)
@@ -360,6 +365,11 @@ class KtrmnlController(QObject):
         if not isinstance(values, dict):
             return False
         values = {str(key): value for key, value in values.items()}
+        if any(
+            key in values and values[key] != self.config.get(key)
+            for key in ("base_url", "api_key", "friendly_id")
+        ):
+            values["identify_assigned"] = False
         old_rotation = self.config.rotation
         old_dark_mode = self.config.dark_mode
         old_content_source = self.config.content_source

@@ -748,6 +748,40 @@ class PushStateTests(unittest.TestCase):
             self.assertEqual(content.mode, "local_images")
             self.assertFalse(content.hasContent)
 
+    def test_identify_sends_the_hosted_api_header_only_on_demand(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = KtrmnlConfig(root / "config.json", defaults={"api_key": "token"})
+            network = _DeferredNetwork()
+            content = ContentController(config, _Device(), network_client=network)
+            self.addCleanup(content.close)
+            content.start()
+            generation, (_, headers, _) = network.requests[-1]
+            self.assertNotIn("Special-Function", headers)
+            dashboard = root / "dashboard.png"
+            dashboard.write_bytes(PNG_1X1)
+            network.resultReady.emit(
+                generation, DisplayFetchResult(dashboard, 883, "identify", 1, 1)
+            )
+            dashboard_source = content.imageSource
+            content.identify()
+            generation, (_, headers, _) = network.requests[-1]
+            self.assertEqual(headers.get("Special-Function"), "identify")
+            network.resultReady.emit(
+                generation, DisplayFetchResult(root / "identify.png", None, "", 1, 1)
+            )
+            self.assertTrue(content.showingIdentify)
+            self.assertNotEqual(content.imageSource, dashboard_source)
+            content._timer.timeout.emit()
+            self.assertFalse(content.showingIdentify)
+            self.assertEqual(content.imageSource, dashboard_source)
+            generation, (_, headers, _) = network.requests[-1]
+            self.assertNotIn("Special-Function", headers)
+            network.resultReady.emit(
+                generation, DisplayFetchFailure("offline", "image download timed out")
+            )
+            self.assertEqual(content.imageSource, dashboard_source)
+
     def test_server_sleep_sets_next_refresh_deadline(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

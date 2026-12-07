@@ -109,6 +109,7 @@
   "setup.done_title": "設定完了",
   "status.signal_strength": "信号強度",
   "status.ssid": "SSID",
+  "menu.identify": "端末を識別",
   "menu.show_trmnl_id": "TRMNL IDを表示",
   "power.restarting": "ktrmnlを再起動しています...",
   "power.rebooting": "ktrmnlを再起動しています...",

@@ -51,6 +51,7 @@ DEFAULTS: Dict[str, Any] = {
     "language": "en",
     "api_key": "",
     "friendly_id": "",
+    "identify_assigned": False,
     "device_name": "ktrmnl",
     "base_url": TRMNL_URL,
     "content_source": "trmnl",

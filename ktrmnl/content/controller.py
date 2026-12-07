@@ -14,6 +14,7 @@ from PyQt5.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSl
 from ktrmnl.config.defaults import ContentMode
 from ktrmnl.config.store import KtrmnlConfig
 from ktrmnl.content.http import (
+    SPECIAL_FUNCTION_HEADER,
     DisplayFetchFailure,
     DisplayFetchResult,
     RequestsWorker,
@@ -73,6 +74,7 @@ class ContentController(QObject):
     busyChanged = pyqtSignal()
     interruptChanged = pyqtSignal()
     friendlyIdChanged = pyqtSignal()
+    identifyAssignedChanged = pyqtSignal()
     stateChanged = pyqtSignal()
     _pushPublished = pyqtSignal(object)
     _interruptPublished = pyqtSignal(object)
@@ -104,6 +106,8 @@ class ContentController(QObject):
             push_runtime_dir if push_runtime_dir is not None else Path("/tmp/ktrmnl")
         )
         self._image_source = ""
+        self._showing_identify = False
+        self._dashboard_before_identify: Optional[tuple[Path, str]] = None
         self._image_revision = 0
         self._image_presentation = "aspect_fit"
         self._presentation_state = PresentationState.EMPTY
@@ -112,6 +116,7 @@ class ContentController(QObject):
         self._refresh_rate = 0
         self._state = ContentState.STOPPED
         self._generation = 0
+        self._identifying = False
         self._paused_refresh: Optional[RefreshDeadline] = None
         self._network_ready_deadline = 0.0
         self._overlay = InterruptOverlay(self)
@@ -140,6 +145,10 @@ class ContentController(QObject):
     @pyqtProperty(str, notify=imageSourceChanged)
     def imageSource(self) -> str:
         return self._image_source
+
+    @pyqtProperty(bool, notify=imageSourceChanged)
+    def showingIdentify(self) -> bool:
+        return self._showing_identify
 
     @pyqtProperty(int, notify=imageRevisionChanged)
     def imageRevision(self) -> int:
@@ -238,11 +247,21 @@ class ContentController(QObject):
             self._refresh_rate = seconds
             self.refreshRateChanged.emit()
 
-    def _set_image(self, path: Path, presentation: str) -> None:
+    def _set_image(
+        self, path: Path, presentation: str, *, identify: bool = False
+    ) -> None:
         source = QUrl.fromLocalFile(str(path.resolve())).toString()
         had_content = self.hasContent
         presentation_changed = presentation != self._image_presentation
+        if identify and not self._showing_identify and had_content:
+            self._dashboard_before_identify = (
+                Path(QUrl(self._image_source).toLocalFile()),
+                self._image_presentation,
+            )
+        elif not identify:
+            self._dashboard_before_identify = None
         self._image_source = source
+        self._showing_identify = identify
         self._image_presentation = presentation
         self._image_revision += 1
         self.imageSourceChanged.emit()
@@ -255,6 +274,8 @@ class ContentController(QObject):
     def _clear_image(self) -> None:
         if self._image_source:
             self._image_source = ""
+            self._showing_identify = False
+            self._dashboard_before_identify = None
             self._image_revision += 1
             self.imageSourceChanged.emit()
             self.imageRevisionChanged.emit()
@@ -414,7 +435,24 @@ class ContentController(QObject):
             return "TRMNL API token not configured"
         return ""
 
-    def _refresh_trmnl(self) -> None:
+    @pyqtSlot()
+    def identify(self) -> None:
+        if (
+            self._state is not ContentState.CLOSED
+            and self._mode in {ContentMode.TRMNL, ContentMode.INTERRUPT}
+            and self.config.get("identify_assigned")
+            and self.config.api_key
+            and not (self.busy and self._identifying)
+        ):
+            self._refresh_trmnl(identify=True)
+
+    def _refresh_trmnl(self, *, identify: bool = False) -> None:
+        if self._showing_identify and not identify:
+            dashboard = self._dashboard_before_identify
+            if dashboard and dashboard[0].is_file():
+                self._set_image(*dashboard)
+            else:
+                self._clear_image()
         configuration_error = self._trmnl_configuration_error()
         if configuration_error:
             self._set_status(configuration_error + ".")
@@ -422,6 +460,7 @@ class ContentController(QObject):
             self._consume_latest_interrupt()
             return
         self._generation += 1
+        self._identifying = identify
         self._set_presentation_state(PresentationState.LOADING)
         self._network_ready_deadline = (
             time.monotonic() + self._NETWORK_READY_TIMEOUT_SECONDS
@@ -479,7 +518,12 @@ class ContentController(QObject):
                 self._generation, urljoin(base, "api/setup"), headers
             )
             return
-        self._set_status("TRMNL content request active.")
+        if self._identifying:
+            LOGGER.info("Requesting the TRMNL identification image")
+            headers[SPECIAL_FUNCTION_HEADER] = "identify"
+            self._set_status("Requesting identification image.")
+        else:
+            self._set_status("TRMNL content request active.")
         self._network.fetch_display(
             self._generation,
             urljoin(base, "api/display"),
@@ -508,7 +552,8 @@ class ContentController(QObject):
             return
         if isinstance(outcome, DisplayFetchFailure):
             LOGGER.warning(
-                "TRMNL content request failed state=%s detail=%s retry=%ss",
+                "TRMNL %s request failed state=%s detail=%s, dashboard retry in %ss",
+                "Identify" if self._identifying else "dashboard",
                 outcome.presentation_state,
                 outcome.detail,
                 self.config.retry_interval,
@@ -529,38 +574,53 @@ class ContentController(QObject):
             return
         if outcome.friendly_id and not self._store_friendly_id(outcome.friendly_id):
             LOGGER.warning("content fetched but TRMNL friendly ID was not saved")
-        LOGGER.info(
-            "TRMNL content response accepted refresh_rate=%ss special_function=%s",
-            outcome.refresh_rate,
-            outcome.special_function or "none",
-        )
-        self._set_refresh_rate(outcome.refresh_rate)
+        if self._identifying:
+            LOGGER.info("TRMNL identification image received")
+        else:
+            LOGGER.info(
+                "TRMNL dashboard received, server refresh interval %ss",
+                outcome.refresh_rate,
+            )
+            assigned = outcome.special_function == "identify"
+            if assigned != self.config.get("identify_assigned"):
+                try:
+                    self.config.set("identify_assigned", assigned)
+                except OSError:
+                    LOGGER.warning("Could not save TRMNL Identify assignment")
+                else:
+                    LOGGER.info(
+                        "Identify menu action %s", "enabled" if assigned else "removed"
+                    )
+                    self.identifyAssignedChanged.emit()
+        if outcome.refresh_rate is not None:
+            self._set_refresh_rate(outcome.refresh_rate)
         expected_size = logical_display_size(self.device, self.config.rotation)
         presentation = (
             "pixel_exact"
             if (outcome.width, outcome.height) == expected_size
             else "aspect_fit"
         )
+        if self._identifying or not self._overlay.active:
+            self._set_image(outcome.path, presentation, identify=self._identifying)
         if not self._overlay.active:
-            self._set_image(outcome.path, presentation)
             self._set_status("Content updated.")
         self._set_presentation_state(PresentationState.READY)
+        delay = self._refresh_rate or self.config.retry_interval
         if self._mode is ContentMode.TRMNL and outcome.special_function in {
             "sleep",
             "suspend",
         }:
-            self._schedule(SPECIAL_FUNCTION_SLEEP_SECONDS)
+            delay = SPECIAL_FUNCTION_SLEEP_SECONDS
         elif outcome.special_function and outcome.special_function not in {
             "none",
             "null",
+            "identify",
         }:
             LOGGER.info(
                 "unsupported TRMNL special_function=%r ignored",
                 outcome.special_function,
             )
-            self._schedule(outcome.refresh_rate)
-        else:
-            self._schedule(outcome.refresh_rate)
+        self._schedule(delay)
 
     def _refresh_local_images(self) -> None:
         directory = self._local_images.directory()

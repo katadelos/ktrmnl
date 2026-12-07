@@ -9,6 +9,7 @@ Rectangle {
     property int imageRevision: 0
     property string imagePresentation: "aspect_fit"
     property bool hasContent: false
+    property bool showingIdentify: false
     property bool busy: false
     property string presentationState: "ready"
     property string statusText: ""
@@ -35,6 +36,7 @@ Rectangle {
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
     signal menuRequested()
+    signal advanceRequested()
     signal contentSettingsRequested()
     signal imageFolderRequested()
     signal wifiSettingsRequested()
@@ -117,7 +119,10 @@ Rectangle {
     // Keep the background tap target behind the recovery controls.
     MouseArea {
         anchors.fill: parent
-        onClicked: root.menuRequested()
+        onClicked: {
+            if (root.showingIdentify && displayImage.visible) root.advanceRequested()
+            else root.menuRequested()
+        }
     }
 
     Image {

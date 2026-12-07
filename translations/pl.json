@@ -109,6 +109,7 @@
   "setup.done_title": "Konfiguracja zakończona",
   "status.signal_strength": "Siła sygnału",
   "status.ssid": "SSID",
+  "menu.identify": "Zidentyfikuj urządzenie",
   "menu.show_trmnl_id": "Pokaż identyfikator TRMNL",
   "power.restarting": "Ponowne uruchamianie ktrmnl...",
   "power.rebooting": "Ponowne uruchamianie ktrmnl...",
