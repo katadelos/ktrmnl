@@ -97,7 +97,7 @@ Rectangle {
         anchors.bottomMargin: root.theme.compactMargin
         height: root.theme.rowHeight
         theme: root.theme
-        text: root.translatedText("onboarding.start_ktrmnl")
+        text: root.translatedText("action.continue")
         primary: true
         selected: true
         onRequested: root.finishRequested()

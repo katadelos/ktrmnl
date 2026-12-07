@@ -17,6 +17,8 @@
     ],
     "content": [
       {"id": "setting-content-source", "labelKey": "setting.content_source", "label": "Content source", "detail": ""},
+      {"id": "setting-service", "labelKey": "setting.service", "label": "Service", "detail": ""},
+      {"id": "setting-device-id", "labelKey": "setting.device_id", "label": "Device ID", "detail": ""},
       {"id": "setting-base-url", "labelKey": "setting.server_url", "label": "Server URL", "detail": ""},
       {"id": "setting-api-key", "labelKey": "setting.api_token", "label": "API token", "detail": ""},
       {"id": "setting-local-directory", "labelKey": "setting.local_directory", "label": "Local image directory", "detail": ""},
@@ -41,6 +43,7 @@
       {"id": "setting-device-name", "labelKey": "setting.device_name", "label": "Dashboard name", "detail": ""},
       {"id": "language", "labelKey": "language.title", "label": "Language", "detail": ""},
       {"id": "show-trmnl-id", "labelKey": "menu.show_trmnl_id", "label": "Show TRMNL ID", "detail": ""},
+      {"id": "show-wifi-mac", "labelKey": "system.wifi_mac", "label": "Wi-Fi MAC address", "detail": ""},
       {"id": "setting-battery-threshold", "labelKey": "setting.battery_threshold", "label": "Low battery warning", "detail": ""},
       {"id": "clear-config", "labelKey": "config.reset", "label": "Reset app settings", "detail": ""}
     ],

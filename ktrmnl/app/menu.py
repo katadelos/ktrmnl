@@ -7,6 +7,8 @@ from typing import Dict, List, Mapping, Optional
 
 from PyQt5.QtCore import QLocale
 
+from ktrmnl.config.defaults import TRMNL_URL
+
 _MODE_LABELS = {
     "trmnl": "TRMNL",
     "interrupt": "Interrupt",
@@ -24,6 +26,21 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
                 _MODE_LABELS.items(), ("TRMNL", "Interrupt", "Local", "Push")
             )
         ],
+    },
+    "setting-service": {
+        "key": "base_url",
+        "kind": "choice",
+        "choices": [
+            {"value": TRMNL_URL, "label": "TRMNL.com"},
+            {"value": "", "label": "BYOS"},
+        ],
+        "modes": ("trmnl", "interrupt"),
+    },
+    "setting-device-id": {
+        "key": "friendly_id",
+        "deviceIdInput": True,
+        "kind": "text",
+        "modes": ("trmnl", "interrupt"),
     },
     "setting-base-url": {
         "key": "base_url",
@@ -221,6 +238,13 @@ class SettingsMenu:
         spec = SETTING_SPECS.get(str(item_id))
         if not spec:
             return True
+        if item_id == "setting-device-id" and not self.config.hosted_trmnl:
+            return False
+        if (
+            item_id in {"setting-base-url", "setting-api-key"}
+            and self.config.hosted_trmnl
+        ):
+            return False
         modes = spec.get("modes")
         if modes and self.config.content_source not in modes:
             return False
@@ -289,6 +313,8 @@ class SettingsMenu:
 
     def _setting_value(self, spec: Mapping[str, object]):
         value = self.config.get(str(spec["key"]))
+        if spec["key"] == "base_url" and spec["kind"] == "choice":
+            return TRMNL_URL if self.config.hosted_trmnl else ""
         if spec["key"] == "qt_backend" and value == "auto":
             return self._initial_qt_backend
         return value
@@ -364,7 +390,7 @@ class SettingsMenu:
                     mode_key,
                     str(choice.get("shortLabel") or choice.get("label") or ""),
                 )
-        return str(choice.get("shortLabel") or choice.get("label") or "")
+        return str(choice.get("shortLabel") or self._choice_label(key, choice))
 
     def open(self, page: str) -> None:
         if page not in self._menu_pages:

@@ -13,17 +13,21 @@ Rectangle {
     property string presentationState: "ready"
     property string statusText: ""
     property string contentMode: "trmnl"
+    property bool hostedTrmnl: false
+    property string deviceId: ""
+    property string wifiMac: ""
+    readonly property bool pairing: presentationState === "pairing" || presentationState === "wrong_device"
     property bool wifiConnected: true
     enum RecoveryAction { Secondary, Primary }
     property int selectedAction: ContentView.Primary
     readonly property bool localImages: contentMode === "local_images"
     readonly property bool wifiDisconnected: !localImages && !wifiConnected
-    readonly property bool recoveryVisible: presentationState === "empty"
+    readonly property bool recoveryVisible: pairing || presentationState === "empty"
                                              || presentationState === "offline"
                                              || presentationState === "error"
     readonly property string primaryAction: wifiDisconnected ? "wifi"
         : localImages ? "folder"
-        : (presentationState === "offline" || presentationState === "error") ? "retry"
+        : (pairing || presentationState === "offline" || presentationState === "error") ? "retry"
         : "content"
     readonly property string secondaryAction: wifiDisconnected ? "content"
         : localImages ? "retry"
@@ -46,6 +50,7 @@ Rectangle {
     function stateTitle() {
         if (presentationState === "loading") return translatedText("content.loading")
         if (recoveryVisible && wifiDisconnected) return translatedText("content.wifi_disconnected")
+        if (pairing) return translatedText("service.pair_title")
         if (presentationState === "empty") {
             if (localImages) return translatedText("content.no_images")
             if (contentMode === "http_push") return translatedText("content.waiting_image")
@@ -63,7 +68,7 @@ Rectangle {
         if (presentationState === "empty") {
             if (localImages) return translatedText("content.no_images_message")
             if (contentMode === "http_push") return translatedText("content.waiting_image_message")
-            return translatedText("content.setup_message")
+            return translatedText(hostedTrmnl ? "service.enter_id" : "content.setup_message")
         }
         if (presentationState === "error")
             return translatedText(localImages ? "content.local_error_message" : "content.error_message")
@@ -71,6 +76,7 @@ Rectangle {
     }
 
     function stateDetail() {
+        if (presentationState === "wrong_device" && !wifiDisconnected) return statusText
         if (wifiDisconnected || (presentationState !== "offline" && presentationState !== "error"))
             return ""
         var detail = statusText.trim()
@@ -155,8 +161,62 @@ Rectangle {
             color: root.theme.ink
         }
 
+        Column {
+            visible: root.pairing && !root.wifiDisconnected
+            width: parent.width
+            spacing: root.theme.outerMargin
+            bottomPadding: root.theme.compactMargin
+
+            Repeater {
+                model: [
+                    { instruction: root.translatedText("service.add_device"), value: root.deviceId },
+                    { instruction: root.translatedText("service.save_mac"), value: root.wifiMac }
+                ]
+
+                Column {
+                    width: parent.width
+                    spacing: Math.round(14 * root.theme.scale)
+
+                    Text {
+                        width: parent.width
+                        text: modelData.instruction
+                        textFormat: Text.StyledText
+                        color: root.theme.ink
+                        font.family: root.theme.bodyFont
+                        font.pixelSize: root.theme.dialogBodySize
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: modelData.value
+                        textFormat: Text.PlainText
+                        color: root.theme.ink
+                        font.family: root.theme.displayFont
+                        font.pixelSize: index === 0 ? root.theme.titleSize : root.theme.headingSize
+                        font.bold: true
+                        font.letterSpacing: root.theme.scale
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: root.theme.detailSize
+                    }
+                }
+            }
+
+            Text {
+                visible: runtimeFamily === "kindle"
+                width: parent.width
+                text: root.translatedText("service.kindle_rotation")
+                textFormat: Text.StyledText
+                color: root.theme.ink
+                font.family: root.theme.bodyFont
+                font.pixelSize: root.theme.dialogBodySize
+                wrapMode: Text.Wrap
+            }
+        }
+
         Text {
             width: parent.width
+            visible: !root.pairing || root.wifiDisconnected
             text: root.stateMessage()
             color: root.theme.ink
             font.family: root.theme.bodyFont

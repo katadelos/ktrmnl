@@ -127,6 +127,7 @@ class ApplicationRuntime(QObject):
         context.setContextProperty("wifi", dependencies.wifi)
         context.setContextProperty("inputBridge", self.input_router)
         context.setContextProperty("pushRuntime", dependencies.push_server)
+        context.setContextProperty("runtimeFamily", options.family)
         context.setContextProperty("runtimeDisplayWidth", options.display_size[0])
         context.setContextProperty("runtimeDisplayHeight", options.display_size[1])
         ui_profile = dependencies.config.ui_profile(*options.display_size)

@@ -27,6 +27,7 @@ class SimulatorControls(QObject):
         ("device_name", "Device name"),
         ("content_source", "Content source"),
         ("base_url", "Server URL"),
+        ("friendly_id", "TRMNL device ID"),
         ("api_key", "API token"),
         ("wifi_essid", "Saved Wi-Fi network"),
         ("local_image_dir", "Local image directory"),

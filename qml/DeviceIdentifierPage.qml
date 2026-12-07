@@ -2,11 +2,11 @@ import QtQuick 2.15
 
 Rectangle {
     id: root
-    objectName: "trmnlIdPage"
+    objectName: "deviceIdentifierPage"
     property var theme
     property var translator
-    property string friendlyId: ""
-    property string deviceName: ""
+    property string identifier: ""
+    property string caption: ""
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
     signal backRequested()
@@ -22,7 +22,7 @@ Rectangle {
         Text {
             width: parent.width
             height: Math.round(root.height * 0.25)
-            text: root.friendlyId
+            text: root.identifier
             textFormat: Text.PlainText
             color: root.theme.ink
             font.family: root.theme.displayFont
@@ -38,8 +38,8 @@ Rectangle {
 
         Text {
             width: parent.width
-            visible: root.deviceName.length > 0
-            text: root.deviceName
+            visible: root.caption.length > 0
+            text: root.caption
             textFormat: Text.PlainText
             color: root.theme.ink
             font.family: root.theme.bodyFont
@@ -49,7 +49,7 @@ Rectangle {
         }
 
         ActionButton {
-            objectName: "trmnlIdBackButton"
+            objectName: "identifierBackButton"
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Math.round(340 * root.theme.scale))
             height: root.theme.rowHeight

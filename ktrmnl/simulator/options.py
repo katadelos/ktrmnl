@@ -22,6 +22,7 @@ MENU_PAGES = (
     "language",
 )
 EDIT_SETTING_PAGES = {
+    "setting-device-id": "content",
     "setting-base-url": "content",
     "setting-api-key": "content",
     "setting-local-directory": "content",

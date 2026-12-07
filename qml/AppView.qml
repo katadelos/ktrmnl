@@ -18,30 +18,34 @@ FocusScope {
     property bool initialMenuOpen: false
     property string initialMenuPage: "root"
 
-    enum Screen { Content, Menu, Editor, Language, FirstLanguage, Welcome, ModeGuide,
-                  TrmnlId, WifiNetworks, WifiPassword, WifiConnection, Status }
+    enum Screen { Content, Menu, Editor, Language, FirstLanguage, Welcome, ModeGuide, ServiceChoice, SetupDeviceId, SetupServerUrl, SetupApiKey,
+                  TrmnlId, WifiMac, WifiNetworks, WifiPassword, WifiConnection, Status }
     enum Overlay { NoOverlay, ClearConfig }
     enum Lifecycle { Constructing, Ready }
     property int screen: AppView.Content
     property int overlay: AppView.NoOverlay
     property int lifecycle: AppView.Constructing
+    property string setupUrl: ""
     property string menuPage: "root"
     property int menuIndex: 0
     property var settingEditor: ({})
     property int languageIndex: 0
     property int appOverlayChoice: 0
-    readonly property bool menuOpen: screen === AppView.Menu || screen === AppView.Editor
+    readonly property bool menuOpen: screen === AppView.Menu || settingEditing
         || screen === AppView.Language || screen === AppView.WifiNetworks
         || screen === AppView.WifiPassword || screen === AppView.WifiConnection
         || screen === AppView.Status
-    readonly property bool settingEditing: screen === AppView.Editor
+    readonly property bool setupEditing: screen === AppView.SetupDeviceId
+        || screen === AppView.SetupServerUrl || screen === AppView.SetupApiKey
+    readonly property bool settingEditing: screen === AppView.Editor || setupEditing
     readonly property bool onboardingActive: screen === AppView.FirstLanguage
         || screen === AppView.Welcome || screen === AppView.ModeGuide
+        || screen === AppView.ServiceChoice || setupEditing
     readonly property bool languageSelectionActive: screen === AppView.FirstLanguage
         || screen === AppView.Language
     readonly property bool welcomeActive: screen === AppView.Welcome
     readonly property bool modeGuideActive: screen === AppView.ModeGuide
-    readonly property bool trmnlIdVisible: screen === AppView.TrmnlId
+    readonly property bool identifierVisible: screen === AppView.TrmnlId || screen === AppView.WifiMac
     readonly property string appOverlay: overlay === AppView.ClearConfig ? "clear-config" : ""
     readonly property bool lowBatteryWarningActive: Boolean(
         controller && controller.lowBatteryWarningActive
@@ -56,7 +60,10 @@ FocusScope {
     function uiPolicy(nextScreen, nextOverlay) {
         if (nextOverlay !== AppView.NoOverlay || nextScreen === AppView.FirstLanguage
                 || nextScreen === AppView.Welcome || nextScreen === AppView.ModeGuide
-                || nextScreen === AppView.Language || nextScreen === AppView.TrmnlId)
+                || nextScreen === AppView.Language || nextScreen === AppView.TrmnlId
+                || nextScreen === AppView.WifiMac || nextScreen === AppView.ServiceChoice
+                || nextScreen === AppView.SetupDeviceId || nextScreen === AppView.SetupServerUrl
+                || nextScreen === AppView.SetupApiKey)
             return "modal"
         return nextScreen === AppView.Content ? "content" : "menu"
     }
@@ -176,8 +183,32 @@ FocusScope {
 
     function beginFirstRunSetup() { showScreen(AppView.ModeGuide) }
 
-    function finishFirstRunSetup() {
-        if (controller.finishFirstTimeSetup()) openMenu("content")
+    function openServiceChoice() {
+        controller.clearSettingError()
+        showScreen(AppView.ServiceChoice)
+    }
+
+    function startServiceSetup(index) {
+        if (index === 2) {
+            if (controller.finishFirstTimeSetup()) openMenu("content")
+            return
+        }
+        setupUrl = controller.hostedTrmnl ? "" : controller.baseUrl
+        openSetupField(index === 0 ? AppView.SetupDeviceId : AppView.SetupServerUrl)
+    }
+
+    function openSetupField(next) {
+        controller.clearSettingError()
+        var urlField = next === AppView.SetupServerUrl
+        var tokenField = next === AppView.SetupApiKey
+        var titleKey = urlField ? "setting.server_url" : tokenField ? "setting.api_token" : "setting.device_id"
+        settingEditor = {
+            editorTitle: (next === AppView.SetupDeviceId ? "TRMNL.com" : "BYOS") + " · " + translatedText(titleKey),
+            kind: "text", secret: tokenField, deviceIdInput: next === AppView.SetupDeviceId,
+            value: urlField ? setupUrl : next === AppView.SetupDeviceId && controller.hostedTrmnl ? controller.friendlyId : ""
+        }
+        showScreen(next)
+        keyboardLayer.begin(settingEditor)
     }
 
     function showClearConfigConfirmation() {
@@ -189,10 +220,6 @@ FocusScope {
         if (!controller || String(controller.friendlyId || "").length === 0)
             return
         showScreen(AppView.TrmnlId)
-    }
-
-    function closeTrmnlId() {
-        openMenu("system")
     }
 
     function resolveAppOverlay(index) {
@@ -236,7 +263,11 @@ FocusScope {
     }
 
     function closeMenu() { showScreen(AppView.Content) }
-    function closeEditor() { showScreen(AppView.Menu) }
+    function closeEditor() {
+        if (screen === AppView.SetupApiKey) openSetupField(AppView.SetupServerUrl)
+        else if (setupEditing) openServiceChoice()
+        else showScreen(AppView.Menu)
+    }
 
     function chooseMode(mode) {
         controller.setMode(mode)
@@ -270,9 +301,22 @@ FocusScope {
     }
 
     function saveSetting(value) {
+        if (screen === AppView.SetupServerUrl) {
+            var url = controller.setupByosUrl(value)
+            if (url.length) {
+                setupUrl = url
+                openSetupField(AppView.SetupApiKey)
+            }
+            return
+        }
+        if (setupEditing) {
+            var service = screen === AppView.SetupDeviceId ? "hosted" : "byos"
+            if (controller.finishServiceSetup(service, setupUrl, value)) closeMenu()
+            return
+        }
         var wasConfigured = controller.trmnlConfigured
         if (!controller.applySetting(String(settingEditor.itemId), value)) return
-        if (!wasConfigured && controller.trmnlConfigured) closeMenu()
+        if (settingEditor.itemId === "setting-device-id" || (!wasConfigured && controller.trmnlConfigured)) closeMenu()
         else closeEditor()
     }
 
@@ -334,6 +378,7 @@ FocusScope {
         } else if (itemId === "wifi-setup") openMenu("wifi")
         else if (itemId === "language") openLanguageMenu()
         else if (itemId === "show-trmnl-id") showTrmnlId()
+        else if (itemId === "show-wifi-mac") showScreen(AppView.WifiMac)
         else if (itemId === "clear-config") showClearConfigConfirmation()
         else if (itemId === "exit") controller.requestExit()
         else if (itemId.indexOf("setting-") === 0) openSetting(itemId)
@@ -405,13 +450,17 @@ FocusScope {
 
         if (modeGuideActive) {
             if (action === "select" || action === "right")
-                finishFirstRunSetup()
+                openServiceChoice()
             return
         }
-        if (trmnlIdVisible) {
+        if (screen === AppView.ServiceChoice) {
+            serviceChoice.handleAction(action)
+            return
+        }
+        if (identifierVisible) {
             if (action === "select" || action === "right" || action === "back"
                     || action === "left" || action === "menu")
-                closeTrmnlId()
+                openMenu("system")
             return
         }
         if (appOverlay.length > 0) {
@@ -606,7 +655,7 @@ FocusScope {
         }
         function onConfigStateChanged() {
             if (root.controller.firstRun && !root.onboardingActive) root.showFirstRunPreview()
-            else if (root.trmnlIdVisible && !root.controller.friendlyId.length)
+            else if (root.screen === AppView.TrmnlId && !root.controller.friendlyId.length)
                 root.openMenu("system")
         }
     }
@@ -641,18 +690,33 @@ FocusScope {
         z: 45
         theme: theme
         translator: root.translator
-        onFinishRequested: root.finishFirstRunSetup()
+        onFinishRequested: root.openServiceChoice()
     }
 
-    TrmnlIdPage {
+    ServiceChoicePage {
+        id: serviceChoice
         anchors.fill: parent
-        visible: root.trmnlIdVisible
+        visible: root.screen === AppView.ServiceChoice
         z: 45
         theme: theme
         translator: root.translator
-        friendlyId: root.controller ? String(root.controller.friendlyId || "") : ""
-        deviceName: root.controller ? String(root.controller.deviceName || "") : ""
-        onBackRequested: root.closeTrmnlId()
+        errorText: root.controller.settingError
+        onChosen: function(index) { root.startServiceSetup(index) }
+        onBackRequested: root.beginFirstRunSetup()
+    }
+
+    DeviceIdentifierPage {
+        anchors.fill: parent
+        visible: root.identifierVisible
+        z: 45
+        theme: theme
+        translator: root.translator
+        identifier: root.screen === AppView.WifiMac
+            ? (root.controller.wifiMac || root.translatedText("detail.unavailable"))
+            : root.controller.friendlyId
+        caption: root.screen === AppView.WifiMac
+            ? root.translatedText("system.wifi_mac") : root.controller.deviceName
+        onBackRequested: root.openMenu("system")
     }
 
     ContentView {
@@ -669,6 +733,9 @@ FocusScope {
         presentationState: root.contentModel.presentationState
         statusText: root.contentModel.status
         contentMode: root.contentModel.mode
+        hostedTrmnl: root.controller.hostedTrmnl
+        deviceId: root.controller.friendlyId
+        wifiMac: root.controller.wifiMac
         wifiConnected: Boolean(root.wifiBackend && root.wifiBackend.connected)
         onMenuRequested: {
             theme.inputMode = Theme.Touch

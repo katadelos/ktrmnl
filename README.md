@@ -41,11 +41,12 @@ SDK and opkg installed. Kindle devices must be jailbroken.
 2. On Kindle, open the **ktrmnl** scriptlet from the library. On Kobo,
    use **ktrmnl** in NickelMenu. If you use k2, you can also open ktrmnl
    from its Device page or cog menu.
-3. Choose your language and complete the introduction.
+3. Choose your language and continue past **Ways to use ktrmnl**. Choose
+   **TRMNL.com** to enter your device ID, **BYOS** to enter your own server URL
+   and API token, or **Skip for now** to open Content settings.
 4. For network content, open **Network → Select Wi-Fi network** and connect.
    You can reuse a saved network or enter a password on the reader.
-5. Open **Content → Content source**, choose a mode, and configure it as
-   described below.
+5. To change modes later, open **Content → Content source**.
 
 Tap the display or press **Menu** to open the menu. Touch and physical navigation
 buttons are supported; use the direction buttons and **Select** to navigate
@@ -53,10 +54,19 @@ menus and the on-screen keyboard. **Back** returns to the previous page.
 
 ## Connect a TRMNL dashboard
 
-Choose **TRMNL** in Content settings, then enter your **Server URL** and **API
-token**. Use the server's base address, such as `https://trmnl.example.com`,
-without an `/api/display` path. The server supplies the dashboard image and
-its refresh interval.
+In **Content**, choose **TRMNL** as the content source. **Service** defaults to
+**TRMNL.com**. Enter the six-character Friendly ID supplied for your device in
+**Device ID** and save it.
+
+If the reader asks you to connect, add the device ID to your TRMNL.com account.
+Open the device’s settings on TRMNL.com, select **Developer Perks**, and save the
+Wi-Fi MAC address shown on the reader. Choose **Retry** on the reader. Once the
+registration matches, ktrmnl saves the device key and loads the dashboard.
+
+For a self-hosted dashboard, choose **BYOS** under **Service**. Enter your
+**Server URL** (for example, `https://trmnl.example.com`) and **API token**.
+Use the base address without an `/api/display` path. Changing the server clears
+the previous connection’s credentials.
 
 Choose **Interrupt** instead if you also want to receive text alerts while
 showing that dashboard. It uses the same server settings.
@@ -117,7 +127,8 @@ authentication; use them on a trusted local network.
 - **HTTP push and Interrupt keep the reader awake** to receive content. They
   cannot receive anything while the reader is asleep.
 - **System** lets you change the language, dashboard name, and low-battery
-  warning threshold, or reset the app's settings.
+  warning threshold, or reset the app's settings. Choose **Wi-Fi MAC address**
+  to see the address used for TRMNL registration.
 - **Exit ktrmnl** in the main menu returns to the reader's normal interface.
 
 Settings are saved on the reader in `/mnt/us/ktrmnl/config.json` on Kindle or
