@@ -29,6 +29,7 @@ Window {
         height: ktrmnl.rotation % 180 === 0 ? root.height : root.width
         rotation: ktrmnl.rotation
         controller: ktrmnl
+        frame: displayImage
         contentModel: content
         wifiBackend: wifi
         inputBackend: inputBridge

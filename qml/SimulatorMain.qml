@@ -49,6 +49,7 @@ Window {
         id: appView
         anchors.fill: parent
         controller: ktrmnl
+        frame: displayImage
         contentModel: content
         wifiBackend: wifi
         inputBackend: inputBridge

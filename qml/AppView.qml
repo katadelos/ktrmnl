@@ -6,6 +6,7 @@ FocusScope {
     focus: true
 
     property var controller
+    property var frame
     property var contentModel
     property var wifiBackend
     property var inputBackend
@@ -552,8 +553,8 @@ FocusScope {
         visible: root.screen === AppView.Content
         theme: theme
         translator: root.translator
-        imageSource: root.contentModel.imageSource
-        imageRevision: root.contentModel.imageRevision
+        imageSource: root.frame.source
+        imageRevision: root.frame.revision
         imagePresentation: root.contentModel.imagePresentation
         hasContent: root.contentModel.hasContent
         showingIdentify: root.contentModel.showingIdentify

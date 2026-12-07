@@ -17,7 +17,7 @@ from PyQt5.QtCore import (
 from PyQt5.QtGui import QGuiApplication
 from PyQt5.QtQml import QQmlApplicationEngine
 
-from ktrmnl.app.presentation import ContentPresentation
+from ktrmnl.app.presentation import DisplayImage
 from ktrmnl.config.store import KtrmnlConfig
 
 LOGGER = logging.getLogger("ktrmnl.app")
@@ -139,14 +139,15 @@ class ApplicationRuntime(QObject):
         if dependencies.push_server.error:
             LOGGER.error(dependencies.push_server.error)
 
-        self.presentation = ContentPresentation(
+        self.display_image = DisplayImage(
             dependencies.content,
             dependencies.controller,
             self,
         )
         context = self.engine.rootContext()
         context.setContextProperty("ktrmnl", dependencies.controller)
-        context.setContextProperty("content", self.presentation)
+        context.setContextProperty("content", dependencies.content)
+        context.setContextProperty("displayImage", self.display_image)
         context.setContextProperty("wifi", dependencies.wifi)
         context.setContextProperty("inputBridge", self.input_router)
         context.setContextProperty("pushRuntime", dependencies.push_server)
@@ -219,4 +220,4 @@ class ApplicationRuntime(QObject):
         self.dependencies.display.close()
         self.keyboard_display.close()
         self.dependencies.device.close()
-        self.presentation.close()
+        self.display_image.close()
