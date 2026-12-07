@@ -39,7 +39,6 @@ Rectangle {
             objectName: "firstRunStartButton"
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Math.round(340 * root.theme.scale))
-            height: root.theme.rowHeight
             theme: root.theme
             text: Strings.text("onboarding.begin_setup")
             primary: true

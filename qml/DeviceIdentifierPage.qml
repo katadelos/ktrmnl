@@ -54,7 +54,6 @@ Rectangle {
             objectName: "identifierBackButton"
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Math.round(340 * root.theme.scale))
-            height: root.theme.rowHeight
             theme: root.theme
             text: Strings.text("action.back")
             primary: true

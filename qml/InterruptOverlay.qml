@@ -114,7 +114,6 @@ Item {
             ActionButton {
                 visible: !root.hasChoices && root.dismissLabel.length > 0
                 width: parent.width
-                height: root.theme.rowHeight
                 theme: root.theme
                 text: root.dismissLabel
                 primary: true

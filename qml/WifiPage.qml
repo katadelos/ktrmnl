@@ -45,6 +45,11 @@ Rectangle {
         else if (action === "back" || action === "menu" || (action === "left" && selectedIndex < scanIndex))
             backRequested()
     }
+    function activateIndex(index) {
+        selectionRequested(index)
+        networkActivated(index)
+    }
+
     function activateConnectionAction() {
         if (!wifiBackend.passwordEditable || wifiBackend.connecting) return false
         passwordEditRequested()
@@ -100,7 +105,7 @@ Rectangle {
             elide: Text.ElideRight
         }
 
-        ListView {
+        ReaderList {
             id: networkList
             objectName: "wifiNetworkList"
             anchors.left: parent.left
@@ -110,19 +115,11 @@ Rectangle {
             anchors.leftMargin: root.theme.outerMargin
             anchors.rightMargin: root.theme.outerMargin
             anchors.bottomMargin: root.theme.compactMargin
-            clip: true
             interactive: true
-            boundsBehavior: Flickable.StopAtBounds
-            highlightFollowsCurrentItem: false
-            highlightMoveDuration: 0
             highlightResizeDuration: 0
             model: root.networkCount
             currentIndex: root.theme.navigationFocus && root.selectedIndex < root.networkCount
                           ? root.selectedIndex : -1
-            onCurrentIndexChanged: {
-                if (currentIndex >= 0)
-                    positionViewAtIndex(currentIndex, ListView.Contain)
-            }
 
             delegate: Rectangle {
                 id: networkRow
@@ -137,38 +134,18 @@ Rectangle {
                                          : signalLevel >= -67 ? 3
                                          : signalLevel >= -75 ? 2
                                          : 1
-                property string rowTitle: network.ssid || "Hidden network"
-                property string rowDetail: (network.security || "Open")
-                    + (network.saved ? " · " + Strings.text("detail.stored") : "")
                 color: selected ? root.theme.selectedPaper : root.theme.paper
 
                 RowDivider { color: root.theme.ink }
 
-                Column {
-                    anchors.left: parent.left
+                ListRowText {
                     anchors.right: signalIcon.left
-                    anchors.leftMargin: root.theme.compactMargin
-                    anchors.rightMargin: root.theme.compactMargin
-                    anchors.verticalCenter: parent.verticalCenter
+                    theme: root.theme
+                    ink: networkRow.selected ? root.theme.selectedInk : root.theme.ink
                     spacing: 1
-
-                    Text {
-                        width: parent.width
-                        text: networkRow.rowTitle
-                        color: networkRow.selected ? root.theme.selectedInk : root.theme.ink
-                        font.family: root.theme.displayFont
-                        font.pixelSize: root.theme.bodySize
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        width: parent.width
-                        text: networkRow.rowDetail
-                        color: networkRow.selected ? root.theme.selectedInk : root.theme.ink
-                        font.family: root.theme.bodyFont
-                        font.pixelSize: root.theme.detailSize
-                        elide: Text.ElideRight
-                    }
+                    title: networkRow.network.ssid || "Hidden network"
+                    detail: (networkRow.network.security || "Open")
+                        + (networkRow.network.saved ? " · " + Strings.text("detail.stored") : "")
                 }
 
                 Item {
@@ -220,8 +197,7 @@ Rectangle {
                     onTriggered: function(ssid) {
                         for (var row = 0; row < root.networkCount; row++) {
                             if (String(root.wifiBackend.networks[row].ssid) === ssid) {
-                                root.selectionRequested(row)
-                                root.networkActivated(row)
+                                root.activateIndex(row)
                                 break
                             }
                         }
@@ -243,7 +219,7 @@ Rectangle {
             lineHeight: 1.35
         }
 
-        Row {
+        ActionButtonRow {
             id: wifiFooter
             objectName: "wifiFooterButtons"
             anchors.left: parent.left
@@ -252,36 +228,14 @@ Rectangle {
             anchors.leftMargin: root.theme.outerMargin
             anchors.rightMargin: root.theme.outerMargin
             anchors.bottomMargin: root.theme.compactMargin
-            height: root.theme.rowHeight
-            spacing: root.theme.compactMargin
-
-            ActionButton {
-                id: scanButton
-                width: Math.floor((wifiFooter.width - wifiFooter.spacing) / 2)
-                height: wifiFooter.height
-                theme: root.theme
-                text: root.wifiBackend.scanning
-                    ? Strings.text("wifi.scan_active")
-                    : Strings.text("action.scan_again")
-                selected: root.selectedIndex === root.scanIndex
-                onRequested: {
-                    root.selectionRequested(root.scanIndex)
-                    root.networkActivated(root.scanIndex)
-                }
-            }
-
-            ActionButton {
-                id: backButton
-                width: wifiFooter.width - wifiFooter.spacing - scanButton.width
-                height: wifiFooter.height
-                theme: root.theme
-                text: Strings.text("action.back")
-                selected: root.selectedIndex === root.backIndex
-                onRequested: {
-                    root.selectionRequested(root.backIndex)
-                    root.networkActivated(root.backIndex)
-                }
-            }
+            theme: root.theme
+            leftText: Strings.text(root.wifiBackend.scanning ? "wifi.scan_active" : "action.scan_again")
+            rightText: Strings.text("action.back")
+            leftSelected: root.selectedIndex === root.scanIndex
+            rightSelected: root.selectedIndex === root.backIndex
+            rightPrimary: false
+            onLeftRequested: root.activateIndex(root.scanIndex)
+            onRightRequested: root.activateIndex(root.backIndex)
         }
     }
 
@@ -322,7 +276,6 @@ Rectangle {
         ActionButton {
             objectName: "wifiChangePasswordButton"
             width: parent.width
-            height: root.theme.rowHeight
             visible: root.wifiBackend.passwordEditable
             enabled: !root.wifiBackend.connecting
             theme: root.theme

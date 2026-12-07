@@ -128,7 +128,6 @@ Rectangle {
         }
         ActionButton {
             width: parent.width
-            height: root.theme.rowHeight
             theme: root.theme
             text: Strings.text("action.skip_for_now")
             selected: root.selectedIndex === 2

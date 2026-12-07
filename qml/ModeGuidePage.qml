@@ -86,7 +86,6 @@ Rectangle {
         anchors.leftMargin: root.theme.outerMargin
         anchors.rightMargin: root.theme.outerMargin
         anchors.bottomMargin: root.theme.compactMargin
-        height: root.theme.rowHeight
         theme: root.theme
         text: Strings.text("action.continue")
         primary: true

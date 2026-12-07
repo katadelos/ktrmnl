@@ -75,7 +75,7 @@ Rectangle {
         onBackRequested: root.backRequested()
     }
 
-    ListView {
+    ReaderList {
         id: list
         objectName: "menuList"
         anchors.left: parent.left
@@ -85,18 +85,10 @@ Rectangle {
         anchors.leftMargin: root.theme.outerMargin
         anchors.rightMargin: root.theme.outerMargin
         anchors.bottomMargin: root.theme.compactMargin
-        clip: true
         interactive: true
-        boundsBehavior: Flickable.StopAtBounds
-        highlightFollowsCurrentItem: false
-        highlightMoveDuration: 0
         highlightResizeDuration: 0
         model: menuRows
         currentIndex: root.theme.navigationFocus ? root.selectedIndex : -1
-        onCurrentIndexChanged: {
-            if (currentIndex >= 0)
-                positionViewAtIndex(currentIndex, ListView.Contain)
-        }
 
         delegate: Rectangle {
             id: menuRow
@@ -117,37 +109,15 @@ Rectangle {
 
             RowDivider { color: root.theme.ink }
 
-            Column {
+            ListRowText {
                 id: rowText
-                anchors.left: parent.left
                 anchors.right: trailing.left
-                anchors.leftMargin: root.theme.compactMargin
-                anchors.rightMargin: root.theme.compactMargin
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Math.round(2 * root.theme.scale)
+                theme: root.theme
+                ink: menuRow.selected ? root.theme.selectedInk : root.theme.ink
                 visible: menuRow.itemKind !== "choice"
-
-                Text {
-                    width: parent.width
-                    text: menuRow.itemData.label || ""
-                    color: menuRow.selected ? root.theme.selectedInk : root.theme.ink
-                    font.family: root.theme.displayFont
-                    font.pixelSize: root.theme.bodySize
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    width: parent.width
-                    visible: menuRow.itemKind !== "toggle"
-                             && (menuRow.itemData.detail || "").length > 0
-                    text: menuRow.itemData.detail || ""
-                    color: menuRow.selected ? root.theme.selectedInk : root.theme.ink
-                    font.family: root.theme.bodyFont
-                    font.pixelSize: root.theme.detailSize
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                }
+                title: menuRow.itemData.label || ""
+                detail: menuRow.itemKind === "toggle" ? "" : menuRow.itemData.detail || ""
+                detailLines: 2
             }
 
             Item {

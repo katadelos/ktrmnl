@@ -10,6 +10,7 @@ Rectangle {
                                      !== pressArea.highlighted
     signal requested()
 
+    implicitHeight: theme.rowHeight
     color: inverted ? theme.ink : theme.paper
     border.color: theme.ink
     border.width: theme.controlBorderWidth

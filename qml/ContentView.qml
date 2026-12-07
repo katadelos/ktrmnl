@@ -239,7 +239,6 @@ Rectangle {
         ActionButton {
             visible: root.secondaryAction.length === 0
             width: parent.width
-            height: root.theme.rowHeight
             theme: root.theme
             text: root.actionLabel(root.primaryAction)
             primary: Boolean(root.screen.primary)
