@@ -620,23 +620,8 @@ class ContentController(QObject):
 
     def _refresh_local_images(self) -> None:
         directory = self._local_images.directory()
-        paths = self._local_images.paths()
-        if not paths:
-            self._clear_image()
-            if directory is None:
-                self._set_status("Local image directory is not configured.")
-            else:
-                self._set_status("No local images: " + str(directory))
-            self._set_presentation_state(PresentationState.EMPTY)
-            self._schedule_retry()
-            return
-        attempts = len(paths)
-        last_error = ""
-        while attempts > 0:
-            attempts -= 1
-            path = self._local_images.next_path()
-            if path is None:
-                break
+        last_error = None
+        for path in self._local_images.candidates(directory):
             try:
                 validate_image_bytes(path.read_bytes())
             except (OSError, ImageValidationError) as error:
@@ -650,8 +635,18 @@ class ContentController(QObject):
             self._schedule(refresh_rate)
             return
         self._clear_image()
-        self._set_status("Local image error: " + (last_error or "no decodable images"))
-        self._set_presentation_state(PresentationState.ERROR)
+        if last_error is None:
+            self._set_status(
+                f"No local images: {directory}"
+                if directory
+                else "Local image directory is not configured."
+            )
+            self._set_presentation_state(PresentationState.EMPTY)
+        else:
+            self._set_status(
+                "Local image error: " + (last_error or "no decodable images")
+            )
+            self._set_presentation_state(PresentationState.ERROR)
         self._schedule_retry()
 
     def _refresh_http_push(self) -> None:

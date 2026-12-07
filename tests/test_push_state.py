@@ -651,6 +651,36 @@ class PushStateTests(unittest.TestCase):
         )
         self.assertTrue(wifi.poll_resumes[-1])
 
+    def test_local_refresh_scans_once_and_continues_past_invalid_images(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ("1.png", "2.png", "3.png"):
+                (root / name).write_bytes(b"invalid")
+            config = KtrmnlConfig(
+                root / "config.json",
+                defaults={
+                    "content_source": "local_images",
+                    "local_image_dir": str(root),
+                    "local_image_shuffle": False,
+                },
+            )
+            content = ContentController(
+                config, _Device(), network_client=_NoopNetwork()
+            )
+            self.addCleanup(content.close)
+            with patch.object(
+                Path, "iterdir", autospec=True, side_effect=Path.iterdir
+            ) as scan:
+                content.start()
+                scan.assert_called_once_with(root)
+            self.assertEqual(content.presentationState, "error")
+
+            for name in ("2.png", "3.png"):
+                (root / name).write_bytes(PNG_1X1)
+            for expected in ("2.png", "3.png", "2.png"):
+                content.refresh()
+                self.assertEqual(content.status, "Local image: " + expected)
+
     def test_local_image_rtc_wake_refreshes_without_waiting_for_wifi(self):
         power, content, _controller, wifi, network, _window = self._ready_power(
             mode="local_images"

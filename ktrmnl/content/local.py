@@ -1,17 +1,11 @@
 from __future__ import annotations
 
 import random
-from enum import Enum
+from collections import deque
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Iterator, Optional
 
 from ktrmnl.content.images import IMAGE_SUFFIXES
-
-
-class PlaylistState(Enum):
-    EMPTY = "empty"
-    READY = "ready"
-    EXHAUSTED = "exhausted"
 
 
 class LocalImages:
@@ -24,17 +18,15 @@ class LocalImages:
         self.reset()
 
     def reset(self):
-        self._signature = ()
-        self._order = []
-        self._cursor = 0
-        self.state = PlaylistState.EMPTY
+        self._snapshot: list[Path] = []
+        self._remaining: deque[Path] = deque()
 
     def directory(self) -> Optional[Path]:
         configured = str(self.config.get("local_image_dir", "") or "").strip()
         return Path(configured) if configured else None
 
-    def paths(self) -> list[Path]:
-        directory = self.directory()
+    @staticmethod
+    def _paths(directory: Optional[Path]) -> list[Path]:
         if directory is None:
             return []
         try:
@@ -46,33 +38,28 @@ class LocalImages:
         except OSError:
             return []
 
-    def _reset_order(self, paths: Sequence[Path]) -> None:
-        order = list(paths)
-        if bool(getattr(self.config, "local_image_shuffle", False)):
-            self._random.shuffle(order)
-            if (
-                len(order) > 1
-                and self._last_path is not None
-                and order[0] == self._last_path
-            ):
-                order[0], order[1] = order[1], order[0]
-        self._order = order
-        self._cursor = 0
-        self.state = PlaylistState.READY if order else PlaylistState.EMPTY
+    def _new_order(self, paths: list[Path]) -> list[Path]:
+        if not self.config.local_image_shuffle:
+            return paths
+        order = paths.copy()
+        self._random.shuffle(order)
+        if len(order) > 1 and order[0] == self._last_path:
+            order[0], order[1] = order[1], order[0]
+        return order
 
-    def next_path(self) -> Optional[Path]:
-        paths = self.paths()
-        signature = tuple(str(path) for path in paths)
-        if signature != self._signature:
-            self._signature = signature
-            self._reset_order(paths)
-        elif self.state is PlaylistState.EXHAUSTED:
-            self._reset_order(paths)
-        if self.state is PlaylistState.EMPTY:
-            return None
-        path = self._order[self._cursor]
-        self._cursor += 1
-        if self._cursor == len(self._order):
-            self.state = PlaylistState.EXHAUSTED
-        self._last_path = path
-        return path
+    def candidates(self, directory: Optional[Path]) -> Iterator[Path]:
+        """Scan once and continue the playlist, trying each file at most once."""
+        paths = self._paths(directory)
+        if paths != self._snapshot:
+            self._snapshot = paths
+            self._remaining.clear()
+
+        tried = set()
+        while len(tried) < len(paths):
+            if not self._remaining:
+                self._remaining.extend(self._new_order(paths))
+            path = self._remaining.popleft()
+            if path not in tried:
+                tried.add(path)
+                self._last_path = path
+                yield path
