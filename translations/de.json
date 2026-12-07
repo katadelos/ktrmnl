@@ -126,6 +126,7 @@
   "validation.seconds_range": "Gib {minimum}–{maximum} Sekunden ein.",
   "validation.percent_range": "Gib {minimum}–{maximum}% ein.",
   "setting.requires_trmnl": "Wähle TRMNL oder Unterbrechung, um diese Einstellung zu ändern.",
+  "setting.requires_service": "Wähle {service}, um diese Einstellung zu ändern.",
   "setting.requires_local_images": "Wähle Lokale Bilder, um diese Einstellung zu ändern.",
   "content.wifi_disconnected": "WLAN nicht verbunden",
   "content.wifi_disconnected_message": "Verbinde dich mit einem WLAN, um Inhalte zu laden oder zu empfangen.",

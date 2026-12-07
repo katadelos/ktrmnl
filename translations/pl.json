@@ -126,6 +126,7 @@
   "validation.seconds_range": "Wpisz liczbę sekund z zakresu {minimum}–{maximum}.",
   "validation.percent_range": "Wpisz {minimum}–{maximum}%.",
   "setting.requires_trmnl": "Wybierz TRMNL lub Przerwanie, aby zmienić to ustawienie.",
+  "setting.requires_service": "Wybierz {service}, aby zmienić to ustawienie.",
   "setting.requires_local_images": "Wybierz Obrazy lokalne, aby zmienić to ustawienie.",
   "content.wifi_disconnected": "Brak połączenia Wi-Fi",
   "content.wifi_disconnected_message": "Połącz się z Wi-Fi, aby pobierać lub odbierać treści.",

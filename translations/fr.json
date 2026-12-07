@@ -126,6 +126,7 @@
   "validation.seconds_range": "Saisissez {minimum}–{maximum} secondes.",
   "validation.percent_range": "Saisissez {minimum}–{maximum} %.",
   "setting.requires_trmnl": "Sélectionnez TRMNL ou Interruption pour modifier ce réglage.",
+  "setting.requires_service": "Sélectionnez {service} pour modifier ce réglage.",
   "setting.requires_local_images": "Sélectionnez Images locales pour modifier ce réglage.",
   "content.wifi_disconnected": "Wi-Fi déconnecté",
   "content.wifi_disconnected_message": "Connectez-vous au Wi-Fi pour charger ou recevoir du contenu.",

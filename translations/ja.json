@@ -126,6 +126,7 @@
   "validation.seconds_range": "{minimum}～{maximum} 秒を入力してください。",
   "validation.percent_range": "{minimum}～{maximum}% を入力してください。",
   "setting.requires_trmnl": "この設定を変更するには TRMNL または割り込みを選択してください。",
+  "setting.requires_service": "この設定を変更するには {service} を選択してください。",
   "setting.requires_local_images": "この設定を変更するにはローカル画像を選択してください。",
   "content.wifi_disconnected": "Wi-Fi 未接続",
   "content.wifi_disconnected_message": "コンテンツを読み込むか受信するには Wi-Fi に接続してください。",

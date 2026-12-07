@@ -1036,6 +1036,7 @@ class PushStateTests(unittest.TestCase):
             menu_path.write_text(
                 '{"pages":{"content":['
                 '{"id":"setting-content-source"},'
+                '{"id":"setting-device-id"},'
                 '{"id":"setting-base-url"},'
                 '{"id":"setting-api-key"},'
                 '{"id":"setting-local-directory"},'
@@ -1073,6 +1074,10 @@ class PushStateTests(unittest.TestCase):
             )
             self.assertFalse(controller.applySetting("setting-local-refresh", 99))
             self.assertEqual(config.local_image_refresh_rate, 321)
+            self.assertEqual(controller.settingDefinition("setting-device-id"), {})
+            self.assertEqual(
+                controller.settingError, "Select TRMNL.com to edit this setting."
+            )
 
             self.assertTrue(
                 controller.applySetting("setting-content-source", "local_images")
@@ -1111,6 +1116,19 @@ class PushStateTests(unittest.TestCase):
             self.assertEqual(config.local_image_dir, root / "saved-images")
             self.assertEqual(config.local_image_refresh_rate, 321)
             self.assertFalse(config.local_image_shuffle)
+
+            self.assertTrue(controller.applySetting("setting-content-source", "trmnl"))
+            self.assertTrue(
+                controller.applySetting("setting-service", "https://trmnl.com")
+            )
+            self.assertEqual(
+                [item["id"] for item in controller.menuItems],
+                ["setting-content-source", "setting-device-id"],
+            )
+            self.assertFalse(controller.applySetting("setting-api-key", "replacement"))
+            self.assertEqual(
+                controller.settingError, "Select BYOS to edit this setting."
+            )
 
     def test_numeric_editors_use_localized_bounds_and_preserve_invalid_values(
         self,

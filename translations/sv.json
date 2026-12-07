@@ -126,6 +126,7 @@
   "validation.seconds_range": "Ange {minimum}–{maximum} sekunder.",
   "validation.percent_range": "Ange {minimum}–{maximum} %.",
   "setting.requires_trmnl": "Välj TRMNL eller Avbrott för att ändra inställningen.",
+  "setting.requires_service": "Välj {service} för att ändra inställningen.",
   "setting.requires_local_images": "Välj Lokala bilder för att ändra inställningen.",
   "content.wifi_disconnected": "Wi-Fi är inte anslutet",
   "content.wifi_disconnected_message": "Anslut till Wi-Fi för att läsa in eller ta emot innehåll.",

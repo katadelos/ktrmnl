@@ -126,6 +126,7 @@
   "validation.seconds_range": "请输入 {minimum}–{maximum} 秒。",
   "validation.percent_range": "请输入 {minimum}–{maximum}%。",
   "setting.requires_trmnl": "请选择 TRMNL 或中断模式以修改此设置。",
+  "setting.requires_service": "请选择 {service} 以修改此设置。",
   "setting.requires_local_images": "请选择本地图像模式以修改此设置。",
   "content.wifi_disconnected": "Wi-Fi 未连接",
   "content.wifi_disconnected_message": "请连接 Wi-Fi 以加载或接收内容。",

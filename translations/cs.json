@@ -126,6 +126,7 @@
   "validation.seconds_range": "Zadejte {minimum}–{maximum} sekund.",
   "validation.percent_range": "Zadejte {minimum}–{maximum} %.",
   "setting.requires_trmnl": "Pro změnu tohoto nastavení vyberte TRMNL nebo Přerušení.",
+  "setting.requires_service": "Pro změnu tohoto nastavení vyberte službu {service}.",
   "setting.requires_local_images": "Pro změnu tohoto nastavení vyberte Místní obrázky.",
   "content.wifi_disconnected": "Wi-Fi není připojena",
   "content.wifi_disconnected_message": "Připojte se k Wi-Fi pro načítání nebo příjem obsahu.",

@@ -37,17 +37,20 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
         "modes": ("trmnl", "interrupt"),
     },
     "setting-device-id": {
+        "service": "TRMNL.com",
         "key": "friendly_id",
         "deviceIdInput": True,
         "kind": "text",
         "modes": ("trmnl", "interrupt"),
     },
     "setting-base-url": {
+        "service": "BYOS",
         "key": "base_url",
         "kind": "text",
         "modes": ("trmnl", "interrupt"),
     },
     "setting-api-key": {
+        "service": "BYOS",
         "key": "api_key",
         "kind": "text",
         "secret": True,
@@ -232,54 +235,42 @@ class SettingsMenu:
             return self.config.content_source in {"trmnl", "interrupt"} and bool(
                 self.config.api_key and self.config.get("identify_assigned")
             )
-        return self.available(item_id)
+        return not self._unavailable_reason(item_id)
 
-    def available(self, item_id: str) -> bool:
-        if item_id in {"setting-frontlight", "setting-frontlight-brightness"}:
-            return bool(self.device_status.frontlight_available)
-        if item_id == "setting-qt-backend":
-            return self.qt_backend_available
-        spec = SETTING_SPECS.get(str(item_id))
-        if not spec:
-            return True
-        if item_id == "setting-device-id" and not self.config.hosted_trmnl:
-            return False
+    def _unavailable_reason(self, item_id: str) -> str:
         if (
-            item_id in {"setting-base-url", "setting-api-key"}
-            and self.config.hosted_trmnl
+            item_id in {"setting-frontlight", "setting-frontlight-brightness"}
+            and not self.device_status.frontlight_available
         ):
-            return False
-        modes = spec.get("modes")
-        if modes and self.config.content_source not in modes:
-            return False
-        requirements = spec.get("requires")
-        if isinstance(requirements, Mapping):
-            return all(
-                self.config.get(str(key)) == expected
-                for key, expected in requirements.items()
-            )
-        return True
-
-    def unavailable_error(self, item_id: str) -> str:
-        if item_id in {"setting-frontlight", "setting-frontlight-brightness"}:
             return self._t(
                 "frontlight.unavailable",
                 "Frontlight control is unavailable on this reader.",
             )
-        if item_id == "setting-qt-backend":
+        if item_id == "setting-qt-backend" and not self.qt_backend_available:
             return self._t(
                 "backend.unavailable",
                 "This firmware does not support choosing a Qt backend.",
             )
-        if SETTING_SPECS[item_id].get("modes") == ("trmnl", "interrupt"):
+        spec = SETTING_SPECS.get(item_id, {})
+        modes = spec.get("modes")
+        if modes and self.config.content_source not in modes:
+            if modes == ("local_images",):
+                return self._t(
+                    "setting.requires_local_images",
+                    "Select Local images to edit this setting.",
+                )
             return self._t(
                 "setting.requires_trmnl",
                 "Select TRMNL or Interrupt to edit this setting.",
             )
-        return self._t(
-            "setting.requires_local_images",
-            "Select Local images to edit this setting.",
-        )
+        service = spec.get("service")
+        if service and service != ("TRMNL.com" if self.config.hosted_trmnl else "BYOS"):
+            return self._t(
+                "setting.requires_service",
+                "Select {service} to edit this setting.",
+                {"service": service},
+            )
+        return ""
 
     def _number_text(self, value: object) -> str:
         return QLocale(self.config.language).toString(int(value))
@@ -294,8 +285,9 @@ class SettingsMenu:
         spec = SETTING_SPECS.get(item_id)
         if not spec:
             raise ValueError("This setting is not editable.")
-        if not self.available(item_id):
-            raise ValueError(self.unavailable_error(item_id))
+        reason = self._unavailable_reason(item_id)
+        if reason:
+            raise ValueError(reason)
         if spec["kind"] == "number":
             error = self.numeric_error(spec, value)
             if error:
@@ -423,8 +415,9 @@ class SettingsMenu:
         spec = SETTING_SPECS.get(str(item_id))
         if not spec:
             return {}
-        if not self.available(str(item_id)):
-            raise ValueError(self.unavailable_error(str(item_id)))
+        reason = self._unavailable_reason(item_id)
+        if reason:
+            raise ValueError(reason)
         definition = dict(spec)
         key = str(spec["key"])
         definition["itemId"] = str(item_id)

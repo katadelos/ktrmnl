@@ -126,6 +126,7 @@
   "validation.seconds_range": "Introduza {minimum}–{maximum} segundos.",
   "validation.percent_range": "Introduza {minimum}–{maximum}%.",
   "setting.requires_trmnl": "Selecione TRMNL ou Interrupção para alterar esta definição.",
+  "setting.requires_service": "Selecione {service} para alterar esta definição.",
   "setting.requires_local_images": "Selecione Imagens locais para alterar esta definição.",
   "content.wifi_disconnected": "Wi-Fi desligado",
   "content.wifi_disconnected_message": "Ligue-se ao Wi-Fi para carregar ou receber conteúdo.",

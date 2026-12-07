@@ -126,6 +126,7 @@
   "validation.seconds_range": "Voer {minimum}–{maximum} seconden in.",
   "validation.percent_range": "Voer {minimum}–{maximum}% in.",
   "setting.requires_trmnl": "Kies TRMNL of Onderbreking om deze instelling te wijzigen.",
+  "setting.requires_service": "Kies {service} om deze instelling te wijzigen.",
   "setting.requires_local_images": "Kies Lokale afbeeldingen om deze instelling te wijzigen.",
   "content.wifi_disconnected": "Geen wifi-verbinding",
   "content.wifi_disconnected_message": "Maak verbinding met wifi om inhoud te laden of te ontvangen.",
