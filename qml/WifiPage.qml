@@ -1,16 +1,14 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Rectangle {
     id: root
     objectName: "wifiPage"
     property var theme
-    property var translator
     property var wifiBackend
     property string page: "wifi"
     property int selectedIndex: 0
     property int previousNetworkCount: -1
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     readonly property int networkCount: wifiBackend ? wifiBackend.networks.length : 0
     readonly property int scanIndex: networkCount
     readonly property int backIndex: networkCount + 1
@@ -22,19 +20,9 @@ Rectangle {
 
     color: theme.paper
 
-    function translatedText(key) {
-        var language = activeLanguage
-        return translator.text(String(key))
-    }
-
-    function translatedFormat(key, values) {
-        var language = activeLanguage
-        return translator.format(String(key), values)
-    }
-
     function pageTitle() {
-        if (page === "wifi-connect") return translatedText("wifi.connection")
-        return translatedText("wifi.setup")
+        if (page === "wifi-connect") return Strings.text("wifi.connection")
+        return Strings.text("wifi.setup")
     }
 
     function handleAction(action) {
@@ -110,7 +98,7 @@ Rectangle {
             anchors.rightMargin: root.theme.outerMargin
             height: Math.round(42 * root.theme.scale)
             text: root.wifiBackend.scanning
-                ? root.translatedText("wifi.scan_active") : root.wifiBackend.statusText
+                ? Strings.text("wifi.scan_active") : root.wifiBackend.statusText
             color: root.theme.ink
             font.family: root.theme.bodyFont
             font.pixelSize: root.theme.controlSize
@@ -157,7 +145,7 @@ Rectangle {
                                          : 1
                 property string rowTitle: network.ssid || "Hidden network"
                 property string rowDetail: (network.security || "Open")
-                    + (network.saved ? " · " + root.translatedText("detail.stored") : "")
+                    + (network.saved ? " · " + Strings.text("detail.stored") : "")
                 color: selected ? root.theme.selectedPaper : root.theme.paper
 
                 Rectangle {
@@ -259,7 +247,7 @@ Rectangle {
             anchors.centerIn: networkList
             width: Math.min(networkList.width, Math.round(420 * root.theme.scale))
             visible: root.networkCount === 0 && !root.wifiBackend.scanning
-            text: root.translatedText("wifi.no_networks")
+            text: Strings.text("wifi.no_networks")
             color: root.theme.ink
             font.family: root.theme.bodyFont
             font.pixelSize: root.theme.bodySize
@@ -285,8 +273,8 @@ Rectangle {
                 height: wifiFooter.height
                 theme: root.theme
                 text: root.wifiBackend.scanning
-                    ? root.translatedText("wifi.scan_active")
-                    : root.translatedText("action.scan_again")
+                    ? Strings.text("wifi.scan_active")
+                    : Strings.text("action.scan_again")
                 selected: root.selectedIndex === root.scanIndex
                 onRequested: {
                     root.selectionRequested(root.scanIndex)
@@ -299,7 +287,7 @@ Rectangle {
                 width: wifiFooter.width - wifiFooter.spacing - scanButton.width
                 height: wifiFooter.height
                 theme: root.theme
-                text: root.translatedText("action.back")
+                text: Strings.text("action.back")
                 selected: root.selectedIndex === root.backIndex
                 onRequested: {
                     root.selectionRequested(root.backIndex)
@@ -322,10 +310,10 @@ Rectangle {
         Text {
             width: parent.width
             text: root.wifiBackend.connecting
-                ? root.translatedText("wifi.connecting")
+                ? Strings.text("wifi.connecting")
                 : (root.wifiBackend.connected
-                   ? root.translatedText("wifi.connected")
-                   : root.translatedText("wifi.connection_status"))
+                   ? Strings.text("wifi.connected")
+                   : Strings.text("wifi.connection_status"))
             color: root.theme.ink
             font.family: root.theme.displayFont
             font.pixelSize: root.theme.titleSize
@@ -350,7 +338,7 @@ Rectangle {
             visible: root.wifiBackend.passwordEditable
             enabled: !root.wifiBackend.connecting
             theme: root.theme
-            text: root.translatedText("wifi.change_password")
+            text: Strings.text("wifi.change_password")
             selected: enabled
             onRequested: root.passwordEditRequested()
         }

@@ -1,12 +1,10 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Rectangle {
     id: root
     objectName: "firstRunWelcome"
     property var theme
-    property var translator
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     signal backRequested()
 
     function handleAction(action) {
@@ -43,10 +41,7 @@ Rectangle {
             width: Math.min(parent.width, Math.round(340 * root.theme.scale))
             height: root.theme.rowHeight
             theme: root.theme
-            text: {
-                var language = root.activeLanguage
-                return root.translator.text("onboarding.begin_setup")
-            }
+            text: Strings.text("onboarding.begin_setup")
             primary: true
             selected: true
             onRequested: root.beginRequested()

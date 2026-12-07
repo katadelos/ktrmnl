@@ -1,10 +1,10 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Rectangle {
     id: root
     objectName: "contentView"
     property var theme
-    property var translator
     property string imageSource: ""
     property int imageRevision: 0
     property string imagePresentation: "aspect_fit"
@@ -24,8 +24,6 @@ Rectangle {
     readonly property var screen: resolveScreen()
     readonly property string primaryAction: screen.primary || "content"
     readonly property string secondaryAction: screen.secondary || ""
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     signal menuRequested(bool touch)
     signal advanceRequested()
     signal contentSettingsRequested()
@@ -34,11 +32,6 @@ Rectangle {
     signal retryRequested()
 
     color: theme.paper
-
-    function translatedText(key) {
-        var language = activeLanguage
-        return translator.text(String(key))
-    }
 
     function resolveScreen() {
         if (presentationState === "ready")
@@ -71,10 +64,10 @@ Rectangle {
     }
 
     function actionLabel(action) {
-        if (action === "wifi") return translatedText("content.wifi_settings")
-        if (action === "folder") return translatedText("content.choose_folder")
-        if (action === "retry") return translatedText("action.retry")
-        return translatedText("content.open_settings")
+        if (action === "wifi") return Strings.text("content.wifi_settings")
+        if (action === "folder") return Strings.text("content.choose_folder")
+        if (action === "retry") return Strings.text("action.retry")
+        return Strings.text("content.open_settings")
     }
 
     function recover(action) {
@@ -136,7 +129,7 @@ Rectangle {
 
         Text {
             width: parent.width
-            text: root.translatedText(root.screen.title)
+            text: Strings.text(root.screen.title)
             color: root.theme.ink
             font.family: root.theme.displayFont
             font.pixelSize: root.theme.titleSize
@@ -159,8 +152,8 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { instruction: root.translatedText("service.add_device"), value: root.deviceId },
-                    { instruction: root.translatedText("service.save_mac"), value: root.wifiMac }
+                    { instruction: Strings.text("service.add_device"), value: root.deviceId },
+                    { instruction: Strings.text("service.save_mac"), value: root.wifiMac }
                 ]
 
                 Column {
@@ -195,7 +188,7 @@ Rectangle {
             Text {
                 visible: runtimeFamily === "kindle"
                 width: parent.width
-                text: root.translatedText("service.kindle_rotation")
+                text: Strings.text("service.kindle_rotation")
                 textFormat: Text.StyledText
                 color: root.theme.ink
                 font.family: root.theme.bodyFont
@@ -207,7 +200,7 @@ Rectangle {
         Text {
             width: parent.width
             visible: !root.screen.pairing
-            text: root.screen.body ? root.translatedText(root.screen.body) : root.statusText
+            text: root.screen.body ? Strings.text(root.screen.body) : root.statusText
             color: root.theme.ink
             font.family: root.theme.bodyFont
             font.pixelSize: root.theme.dialogBodySize

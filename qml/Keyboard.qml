@@ -3,7 +3,6 @@ import EBoard 1.0 as EBoard
 
 EBoard.Keyboard {
     property var theme
-    property var translator
     paper: theme.paper
     ink: theme.ink
     fontFamily: theme.bodyFont
@@ -15,5 +14,5 @@ EBoard.Keyboard {
     trayBorderWidth: theme.controlBorderWidth
     // Eboard uses a two-pixel outline for the physical-key navigation cursor.
     keyBorderWidth: 1
-    touchLanguage: translator ? String(translator.language) : "en"
+    touchLanguage: i18n.language
 }

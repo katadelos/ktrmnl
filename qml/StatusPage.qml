@@ -1,13 +1,11 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Rectangle {
     id: root
     objectName: "statusPage"
     property var theme
-    property var translator
     property var rows: []
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     signal backRequested()
 
     function handleAction(action) {
@@ -33,10 +31,7 @@ Rectangle {
         theme: root.theme
         backVisible: true
         onBackRequested: root.backRequested()
-        title: {
-            var language = root.activeLanguage
-            return root.translator.text("status.title")
-        }
+        title: Strings.text("status.title")
     }
 
     Flickable {

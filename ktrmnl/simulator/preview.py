@@ -111,7 +111,11 @@ class QmlWatcher(QObject):
     def _snapshot(self) -> Dict[str, int]:
         files: List[Path] = []
         for path in self.paths:
-            files.extend(path.rglob("*.qml") if path.is_dir() else [path])
+            if path.is_dir():
+                files.extend(path.rglob("*.qml"))
+                files.extend(path.rglob("*.js"))
+            else:
+                files.append(path)
         return {str(path): path.stat().st_mtime_ns for path in files if path.exists()}
 
     def _poll(self) -> None:

@@ -1,14 +1,12 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Rectangle {
     id: root
     objectName: "deviceIdentifierPage"
     property var theme
-    property var translator
     property string identifier: ""
     property string caption: ""
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     function handleAction(action) {
         if (["select", "right", "back", "left", "menu"].includes(action)) backRequested()
     }
@@ -58,10 +56,7 @@ Rectangle {
             width: Math.min(parent.width, Math.round(340 * root.theme.scale))
             height: root.theme.rowHeight
             theme: root.theme
-            text: {
-                var language = root.activeLanguage
-                return root.translator.text("action.back")
-            }
+            text: Strings.text("action.back")
             primary: true
             selected: true
             onRequested: root.backRequested()

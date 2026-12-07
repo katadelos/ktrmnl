@@ -1,9 +1,9 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Rectangle {
     id: root
     property var theme
-    property var translator
     property alias editor: input
     property alias text: input.text
     property int maximumLength: 4096
@@ -129,7 +129,7 @@ Rectangle {
         visible: root.secret
         theme: root.theme
         selected: root.revealSelected
-        text: root.translator.text(root.revealed ? "action.hide" : "action.show")
+        text: Strings.text(root.revealed ? "action.hide" : "action.show")
         onRequested: {
             root.toggleReveal()
             input.forceActiveFocus()

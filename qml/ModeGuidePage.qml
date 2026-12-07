@@ -1,12 +1,10 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Rectangle {
     id: root
     objectName: "modeGuidePage"
     property var theme
-    property var translator
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     function handleAction(action) {
         if (action === "select" || action === "right") finishRequested()
     }
@@ -14,11 +12,6 @@ Rectangle {
     signal finishRequested()
 
     color: theme.paper
-
-    function translatedText(key) {
-        var language = activeLanguage
-        return translator.text(String(key))
-    }
 
     PageHeader {
         id: header
@@ -28,7 +21,7 @@ Rectangle {
         anchors.leftMargin: root.theme.outerMargin
         anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
-        title: root.translatedText("onboarding.modes_title")
+        title: Strings.text("onboarding.modes_title")
     }
 
     Column {
@@ -58,7 +51,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.round(parent.width * 0.25)
-                    text: root.translatedText(modelData.title)
+                    text: Strings.text(modelData.title)
                     color: root.theme.ink
                     font.family: root.theme.displayFont
                     font.pixelSize: root.theme.bodySize
@@ -71,7 +64,7 @@ Rectangle {
                     anchors.leftMargin: Math.round(parent.width * 0.28)
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.translatedText(modelData.description)
+                    text: Strings.text(modelData.description)
                     color: root.theme.ink
                     font.family: root.theme.bodyFont
                     font.pixelSize: root.theme.detailSize
@@ -101,7 +94,7 @@ Rectangle {
         anchors.bottomMargin: root.theme.compactMargin
         height: root.theme.rowHeight
         theme: root.theme
-        text: root.translatedText("action.continue")
+        text: Strings.text("action.continue")
         primary: true
         selected: true
         onRequested: root.finishRequested()

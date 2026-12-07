@@ -33,7 +33,6 @@ Window {
         contentModel: content
         wifiBackend: wifi
         inputBackend: inputBridge
-        translator: i18n
         paperColor: ktrmnl.darkMode ? "#000000" : "#ffffff"
         inkColor: ktrmnl.darkMode ? "#ffffff" : "#000000"
         textScale: runtimeTextScale

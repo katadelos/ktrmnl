@@ -1,10 +1,10 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Item {
     id: root
     objectName: "interruptOverlay"
     property var theme
-    property var translator
     property string title: ""
     property string message: ""
     property bool inverted: false
@@ -12,8 +12,6 @@ Item {
     property string dismissLabel: ""
     property var choices: []
     property int selectedIndex: 0
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     readonly property bool hasChoices: choices && choices.length >= 2
     readonly property color cardPaper: inverted ? theme.ink : theme.paper
     readonly property color cardInk: inverted ? theme.paper : theme.ink
@@ -92,12 +90,7 @@ Item {
             Text {
                 visible: !root.hasChoices && root.dismissLabel.length === 0
                 width: parent.width
-                text: {
-                    var language = root.activeLanguage
-                    return root.translator
-                        ? root.translator.text("interrupt.dismiss_hint")
-                        : "Press a key or tap the screen to close this message."
-                }
+                text: Strings.text("interrupt.dismiss_hint", "Press a key or tap the screen to close this message.")
                 color: root.cardInk
                 font.family: root.theme.bodyFont
                 font.pixelSize: root.theme.hintSize

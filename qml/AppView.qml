@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 FocusScope {
     id: root
@@ -10,7 +11,6 @@ FocusScope {
     property var contentModel
     property var wifiBackend
     property var inputBackend
-    property var translator
     property color paperColor: "#ffffff"
     property color inkColor: "#000000"
     property real textScale: 1.0
@@ -54,7 +54,6 @@ FocusScope {
     readonly property bool entryKeyboardVisible: settingEditing && keyboardLayer.keyboardVisible
     readonly property int displayRotation: controller.rotation
     readonly property int menuRowHeight: theme.rowHeight
-    readonly property string activeLanguage: translator ? String(translator.language) : "en"
 
     function uiPolicy(nextScreen, nextOverlay) {
         if (nextOverlay !== AppView.NoOverlay || nextScreen.startsWith("setup-")
@@ -85,33 +84,15 @@ FocusScope {
         textScale: root.textScale
         rowHeightScale: root.rowHeightScale
         keyboardHeightRatio: root.keyboardHeightRatio
-        language: root.translator.language
+        language: i18n.language
         touchAvailable: root.controller.touchAvailable
         paper: root.paperColor
         ink: root.inkColor
     }
 
-    function translatedText(key, fallback) {
-        var language = activeLanguage
-        return translator.text(String(key), String(fallback || ""))
-    }
-
-    function translatedFormat(key, values) {
-        var language = activeLanguage
-        return translator.format(String(key), values)
-    }
-
-    function modeLabel(mode) {
-        if (mode === "trmnl") return translatedText("mode.trmnl")
-        if (mode === "interrupt") return translatedText("mode.interrupt")
-        if (mode === "local_images") return translatedText("mode.local_images")
-        if (mode === "http_push") return translatedText("mode.http_push")
-        return mode
-    }
-
     function syncLanguageIndex() {
-        for (var index = 0; index < translator.languages.length; index++) {
-            if (String(translator.languages[index].code) === String(translator.language)) {
+        for (var index = 0; index < i18n.languages.length; index++) {
+            if (String(i18n.languages[index].code) === String(i18n.language)) {
                 languageIndex = index
                 return
             }
@@ -121,7 +102,7 @@ FocusScope {
 
     function chooseLanguage(language) {
         var choosingForOnboarding = onboardingActive
-        if (!translator.setLanguage(String(language), !choosingForOnboarding)) return
+        if (!i18n.setLanguage(String(language), !choosingForOnboarding)) return
         syncLanguageIndex()
         if (choosingForOnboarding) {
             showScreen("setup-welcome")
@@ -159,7 +140,7 @@ FocusScope {
         var tokenField = next === "setup-token"
         var titleKey = urlField ? "setting.server_url" : tokenField ? "setting.api_token" : "setting.device_id"
         var definition = {
-            editorTitle: (next === "setup-device-id" ? "TRMNL.com" : "BYOS") + " · " + translatedText(titleKey),
+            editorTitle: (next === "setup-device-id" ? "TRMNL.com" : "BYOS") + " · " + Strings.text(titleKey),
             kind: "text", secret: tokenField, deviceIdInput: next === "setup-device-id",
             value: urlField ? setupUrl : next === "setup-device-id" && controller.hostedTrmnl ? controller.friendlyId : ""
         }
@@ -186,18 +167,6 @@ FocusScope {
         return true
     }
 
-    function appOverlayTitle() {
-        return translatedText("config.clear_confirm_title")
-    }
-
-    function appOverlayMessage() {
-        return translatedText("config.clear_confirm_message")
-    }
-
-    function appOverlayConfirmLabel() {
-        return translatedText("action.reset")
-    }
-
     function openMenu(page) {
         menuIndex = 0
         showScreen(page)
@@ -207,9 +176,9 @@ FocusScope {
         if (page === "language") syncLanguageIndex()
         if (page === "wifi-password") {
             keyboardLayer.begin({
-                editorTitle: translatedText("wifi.password"), secret: true, maximumLength: 64,
+                editorTitle: Strings.text("wifi.password"), secret: true, maximumLength: 64,
                 subtitle: wifiBackend.selectedSsid ? wifiBackend.selectedSsid + "  ·  " + wifiBackend.selectedSecurity
-                                                   : translatedText("wifi.current_network"),
+                                                   : Strings.text("wifi.current_network"),
                 placeholderKey: "keyboard.enter_password", submitKey: "action.connect"
             })
         }
@@ -430,7 +399,6 @@ FocusScope {
         visible: root.activePage === languageSelection
         z: 45
         theme: theme
-        translator: root.translator
         onboarding: root.onboardingActive
         selectedIndex: root.languageIndex
         onSelectionRequested: function(index) { root.languageIndex = index }
@@ -446,7 +414,6 @@ FocusScope {
         visible: root.activePage === welcomePage
         z: 45
         theme: theme
-        translator: root.translator
         onBeginRequested: root.beginFirstRunSetup()
         onBackRequested: root.showFirstRunPreview()
     }
@@ -457,7 +424,6 @@ FocusScope {
         visible: root.activePage === modeGuide
         z: 45
         theme: theme
-        translator: root.translator
         onFinishRequested: root.openServiceChoice()
     }
 
@@ -467,7 +433,6 @@ FocusScope {
         visible: root.activePage === serviceChoice
         z: 45
         theme: theme
-        translator: root.translator
         errorText: root.controller.settingError
         onChosen: function(index) { root.startServiceSetup(index) }
         onBackRequested: root.beginFirstRunSetup()
@@ -479,12 +444,11 @@ FocusScope {
         visible: root.activePage === identifierPage
         z: 45
         theme: theme
-        translator: root.translator
         identifier: root.destination === "wifi-mac"
-            ? (root.controller.wifiMac || root.translatedText("detail.unavailable"))
+            ? (root.controller.wifiMac || Strings.text("detail.unavailable"))
             : root.controller.friendlyId
         caption: root.destination === "wifi-mac"
-            ? root.translatedText("system.wifi_mac") : root.controller.deviceName
+            ? Strings.text("system.wifi_mac") : root.controller.deviceName
         onBackRequested: root.backFromMenu()
     }
 
@@ -493,7 +457,6 @@ FocusScope {
         anchors.fill: parent
         visible: root.activePage === contentView
         theme: theme
-        translator: root.translator
         imageSource: root.frame.source
         imageRevision: root.frame.revision
         imagePresentation: root.contentModel.imagePresentation
@@ -530,12 +493,11 @@ FocusScope {
         anchors.fill: parent
         visible: root.activePage === settingsMenu
         theme: theme
-        translator: root.translator
         title: root.controller.menuTitle
         headerDetail: root.menuPage === "root" && root.controller.batteryPercent >= 0
                       ? root.controller.batteryPercent + "%" : ""
         hint: root.controller.settingError || (root.menuPage === "display" && root.controller.qtBackendAvailable
-              ? root.translatedText("backend.next_launch",
+              ? Strings.text("backend.next_launch",
                                     "Qt backend changes take effect when you reopen the app.")
               : "")
         items: root.controller.menuItems
@@ -554,7 +516,6 @@ FocusScope {
         visible: root.activePage === keyboardLayer
         z: 40
         theme: theme
-        translator: root.translator
         controller: root.controller
         errorText: root.destination === "wifi-password" ? "" : root.controller.settingError
         onSaveRequested: function(value) {
@@ -569,13 +530,12 @@ FocusScope {
         anchors.fill: parent
         visible: root.activePage === statusPage
         theme: theme
-        translator: root.translator
         rows: [
-            {"label": root.translatedText("status.ssid"), "value": root.controller.wifiNetworkText},
-            {"label": root.translatedText("status.signal_strength"), "value": root.controller.wifiSignalText},
-            {"label": root.translatedText("status.device"), "value": root.controller.model},
-            {"label": root.translatedText("status.battery"), "value": root.controller.batteryText},
-            {"label": root.translatedText("sleep.title"), "value": root.controller.powerStatus}
+            {"label": Strings.text("status.ssid"), "value": root.controller.wifiNetworkText},
+            {"label": Strings.text("status.signal_strength"), "value": root.controller.wifiSignalText},
+            {"label": Strings.text("status.device"), "value": root.controller.model},
+            {"label": Strings.text("status.battery"), "value": root.controller.batteryText},
+            {"label": Strings.text("sleep.title"), "value": root.controller.powerStatus}
         ]
         onBackRequested: root.backFromMenu()
     }
@@ -585,7 +545,6 @@ FocusScope {
         anchors.fill: parent
         visible: root.activePage === wifiPage
         theme: theme
-        translator: root.translator
         wifiBackend: root.wifiBackend
         page: root.menuPage
         selectedIndex: root.menuIndex
@@ -601,7 +560,6 @@ FocusScope {
                  && !root.uiModalActive
         z: 50
         theme: theme
-        translator: root.translator
         title: root.contentModel.interruptTitle
         message: root.contentModel.interruptMessage
         inverted: root.contentModel.interruptInverted
@@ -615,13 +573,12 @@ FocusScope {
 
         z: 70
         theme: theme
-        translator: root.translator
-        title: root.translatedText("battery.low_title")
-        message: root.translatedText("battery.low_message").replace(
+        title: Strings.text("battery.low_title")
+        message: Strings.text("battery.low_message").replace(
             "%1", String(root.controller.batteryPercent)
         )
         opaqueBackdrop: true
-        dismissLabel: root.translatedText("action.done")
+        dismissLabel: Strings.text("action.done")
         onDismissRequested: root.controller.dismissLowBatteryWarning()
     }
 
@@ -631,11 +588,10 @@ FocusScope {
         visible: root.appOverlay.length > 0
         z: 60
         theme: theme
-        translator: root.translator
-        title: root.appOverlayTitle()
-        message: root.appOverlayMessage()
+        title: Strings.text("config.clear_confirm_title")
+        message: Strings.text("config.clear_confirm_message")
         opaqueBackdrop: true
-        choices: [root.translatedText("action.cancel"), root.appOverlayConfirmLabel()]
+        choices: [Strings.text("action.cancel"), Strings.text("action.reset")]
         selectedIndex: root.appOverlayChoice
         onChoiceRequested: function(index) { root.resolveAppOverlay(index) }
     }

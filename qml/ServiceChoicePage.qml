@@ -1,22 +1,16 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 import QtQml.Models 2.15
 
 Rectangle {
     id: root
     property var theme
-    property var translator
     property string errorText: ""
     property int selectedIndex: 0
-    readonly property string activeLanguage: translator.language
     signal chosen(int index)
     signal backRequested()
 
     color: theme.paper
-
-    function trText(key) {
-        var language = activeLanguage
-        return translator.text(key)
-    }
 
     function handleAction(action) {
         if (action === "up" || action === "down") {
@@ -37,7 +31,7 @@ Rectangle {
         anchors.leftMargin: root.theme.outerMargin
         anchors.rightMargin: root.theme.outerMargin
         theme: root.theme
-        title: root.trText("onboarding.choose_service")
+        title: Strings.text("onboarding.choose_service")
         backVisible: true
         onBackRequested: root.backRequested()
     }
@@ -58,13 +52,13 @@ Rectangle {
                 id: hosted
                 choiceIndex: 0
                 title: "TRMNL.com"
-                detail: root.trText("onboarding.hosted_service")
+                detail: Strings.text("onboarding.hosted_service")
             }
             ServiceOption {
                 id: byos
                 choiceIndex: 1
                 title: "BYOS"
-                detail: root.trText("onboarding.byos_service")
+                detail: Strings.text("onboarding.byos_service")
             }
         }
     }
@@ -142,7 +136,7 @@ Rectangle {
             width: parent.width
             height: root.theme.rowHeight
             theme: root.theme
-            text: root.trText("action.skip_for_now")
+            text: Strings.text("action.skip_for_now")
             selected: root.selectedIndex === 2
             onRequested: root.chosen(2)
         }

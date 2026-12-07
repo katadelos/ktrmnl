@@ -4,25 +4,17 @@ Rectangle {
     id: root
     objectName: "languageSelection"
     property var theme
-    property var translator
     property int selectedIndex: 0
     property bool onboarding: false
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
-    readonly property int languageCount: translator ? translator.languages.length : 0
+    readonly property int languageCount: i18n.languages.length
     readonly property string previewLanguage: languageCount > 0
-        ? String(translator.languages[Math.max(0, Math.min(selectedIndex, languageCount - 1))].code)
+        ? String(i18n.languages[Math.max(0, Math.min(selectedIndex, languageCount - 1))].code)
         : "en"
     signal selectionRequested(int index)
     signal languageRequested(string language)
     signal backRequested()
 
     color: theme.paper
-
-    function translatedText(key) {
-        var language = activeLanguage
-        return translator.text(String(key))
-    }
 
     function handleAction(action) {
         var count = languageCount
@@ -55,8 +47,8 @@ Rectangle {
         backVisible: !root.onboarding
         onBackRequested: root.backRequested()
         title: root.onboarding
-            ? root.translator.textFor(root.previewLanguage, "onboarding.language_welcome")
-            : root.translator.textFor(root.previewLanguage, "language.title")
+            ? i18n.textFor(root.previewLanguage, "onboarding.language_welcome")
+            : i18n.textFor(root.previewLanguage, "language.title")
     }
 
     Row {
@@ -94,9 +86,9 @@ Rectangle {
                             readonly property int languageIndex:
                                 languageColumn.columnIndex * 4 + index
                             readonly property var languageData:
-                                root.translator.languages[languageIndex]
+                                i18n.languages[languageIndex]
                             readonly property bool currentLanguage:
-                                String(languageData.code) === root.activeLanguage
+                                String(languageData.code) === i18n.language
                             readonly property bool selected: languagePress.highlighted
                                 || (root.theme.navigationFocus && languageIndex === root.selectedIndex)
                             width: parent.width

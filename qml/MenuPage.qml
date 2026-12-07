@@ -4,14 +4,11 @@ Rectangle {
     id: root
     objectName: "menuPage"
     property var theme
-    property var translator
     property string title: "Menu"
     property alias headerDetail: header.detail
     property string hint: ""
     property var items: []
     property int selectedIndex: 0
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     signal activated(var item)
     signal choiceRequested(string itemId, var value)
     signal selectionRequested(int index)

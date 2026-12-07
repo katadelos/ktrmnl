@@ -53,7 +53,6 @@ Window {
         contentModel: content
         wifiBackend: wifi
         inputBackend: inputBridge
-        translator: i18n
         paperColor: simulatorDisplay.nightMode ? "#000000" : "#ffffff"
         inkColor: simulatorDisplay.nightMode ? "#ffffff" : "#000000"
         textScale: simulatorControls.textScale

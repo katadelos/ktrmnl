@@ -118,8 +118,9 @@ class TranslationManager(QObject):
         return self.translate(str(key), str(fallback))
 
     @pyqtSlot(str, str, result=str)
-    def textFor(self, language: str, key: str) -> str:
-        return self.translate(str(key), language=str(language))
+    @pyqtSlot(str, str, str, result=str)
+    def textFor(self, language: str, key: str, fallback: str = "") -> str:
+        return self.translate(key, fallback, language=language)
 
     @pyqtSlot(str, "QVariantMap", result=str)
     def format(self, key: str, values: Mapping[str, Any]) -> str:

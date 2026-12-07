@@ -1,10 +1,10 @@
 import QtQuick 2.15
+import "Strings.js" as Strings
 
 Item {
     id: root
     objectName: "fieldEditor"
     property var theme
-    property var translator
     property var controller
     property var definition: ({})
     property alias valueText: editorField.text
@@ -13,15 +13,8 @@ Item {
     readonly property bool keyboardVisible: navigation.keyboardVisible
     readonly property bool secret: Boolean(definition.secret)
     readonly property bool numberInput: String(definition.kind || "") === "number"
-    readonly property string activeLanguage: translator
-        ? String(translator.language) : "en"
     signal saveRequested(string value)
     signal cancelRequested()
-
-    function translatedText(key) {
-        var language = activeLanguage
-        return translator.text(String(key))
-    }
 
     function begin(valueDefinition) {
         definition = valueDefinition || ({})
@@ -96,7 +89,6 @@ Item {
         anchors.topMargin: root.theme.compactMargin
         height: Math.max(Math.round(64 * root.theme.scale), implicitHeight)
         theme: root.theme
-        translator: root.translator
         secret: root.secret
         maximumLength: root.definition.maximumLength || 4096
         numeric: root.numberInput
@@ -105,7 +97,7 @@ Item {
         invalid: root.errorText.length > 0
         navigationSelected: navigation.focusZone === EditorNavigation.Field
         revealSelected: navigation.focusZone === EditorNavigation.Reveal
-        placeholder: root.translatedText(root.definition.placeholderKey
+        placeholder: Strings.text(root.definition.placeholderKey
             || (root.secret ? "keyboard.enter_api_token" : "keyboard.enter_value"))
         onActivated: navigation.focusKeys()
         onTouched: navigation.touchField()
@@ -132,7 +124,7 @@ Item {
             width: editorMessages.width
             text: root.errorText.length > 0 ? root.errorText
                   : root.numberInput ? String(root.definition.rangeHint)
-                  : root.theme.navigationFocus && navigation.focusZone !== EditorNavigation.Actions ? root.translatedText(
+                  : root.theme.navigationFocus && navigation.focusZone !== EditorNavigation.Actions ? Strings.text(
                         root.keyboardVisible && navigation.focusZone === EditorNavigation.Keys
                             ? "keyboard.navigation_hint" : "keyboard.cursor_hint") : ""
             textFormat: Text.PlainText
@@ -151,8 +143,8 @@ Item {
         anchors.margins: root.theme.outerMargin
         visible: !root.keyboardVisible
         theme: root.theme
-        leftText: root.translatedText("action.cancel")
-        rightText: root.translatedText(root.definition.submitKey || "action.save")
+        leftText: Strings.text("action.cancel")
+        rightText: Strings.text(root.definition.submitKey || "action.save")
         leftSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 0
         rightSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 1
         onLeftRequested: root.cancelRequested()
@@ -167,9 +159,8 @@ Item {
         height: Math.round(root.height * root.theme.keyboardHeightRatio)
         visible: root.keyboardVisible
         theme: root.theme
-        translator: root.translator
         target: editorField.editor
-        submitLabel: root.translatedText(root.definition.submitKey || "action.save")
+        submitLabel: Strings.text(root.definition.submitKey || "action.save")
         onSubmitRequested: root.saveValue()
     }
 }
