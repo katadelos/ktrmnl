@@ -84,109 +84,106 @@ def validate_mode(value: object) -> str:
     return mode
 
 
-def validate_value(key: str, value: Any) -> Any:
-    if key == "qt_backend":
-        return validate_qt_backend(value)
-    if key == "api_key":
-        token = str(value or "").strip()
-        if len(token) > 4096:
-            raise ValueError("API token must be 4096 characters or fewer")
-        return token
-    if key == "friendly_id":
-        return validate_friendly_id(value)
-    if key == "device_name":
-        return validate_device_name(value)
-    if key == "base_url":
-        return validate_base_url(value)
-    if key == "language":
-        language = str(value or "").strip().lower()
-        if language not in SUPPORTED_LANGUAGES:
+def _api_key(value: Any) -> str:
+    token = str(value or "").strip()
+    if len(token) > 4096:
+        raise ValueError("API token must be 4096 characters or fewer")
+    return token
+
+
+def _language(value: Any) -> str:
+    language = str(value or "").strip().lower()
+    if language not in SUPPORTED_LANGUAGES:
+        raise ValueError("language must be one of " + ", ".join(SUPPORTED_LANGUAGES))
+    return language
+
+
+_PROFILE_BOUNDS = {
+    "text_scale": (0.5, 5.0),
+    "menu_row_height_scale": (0.5, 4.0),
+    "keyboard_height_ratio": (0.25, 0.75),
+}
+
+
+def _ui_profiles(value: Any) -> Dict[str, Dict[str, float]]:
+    if not isinstance(value, Mapping):
+        raise ValueError("ui_profiles must be an object keyed by WIDTHxHEIGHT")
+    profiles = {}
+    for key, profile in value.items():
+        resolution = parse_profile_key(key)
+        if not isinstance(profile, Mapping):
+            raise ValueError(f"ui_profiles.{resolution} must be an object")
+        if profile.keys() != _PROFILE_BOUNDS.keys():
             raise ValueError(
-                "language must be one of " + ", ".join(SUPPORTED_LANGUAGES)
+                f"ui_profiles.{resolution} must contain "
+                + ", ".join(sorted(_PROFILE_BOUNDS))
             )
-        return language
-    if key == "ui_profiles":
-        if not isinstance(value, Mapping):
-            raise ValueError("ui_profiles must be an object keyed by WIDTHxHEIGHT")
-        profiles: Dict[str, Dict[str, float]] = {}
-        for raw_resolution, raw_profile in value.items():
-            resolution = parse_profile_key(raw_resolution)
-            if not isinstance(raw_profile, Mapping):
-                raise ValueError(f"ui_profiles.{resolution} must be an object")
-            required = {
-                "text_scale",
-                "menu_row_height_scale",
-                "keyboard_height_ratio",
-            }
-            if set(raw_profile) != required:
-                raise ValueError(
-                    f"ui_profiles.{resolution} must contain "
-                    + ", ".join(sorted(required))
-                )
-            profile = {
-                "text_scale": profile_number(
-                    raw_profile["text_scale"], "text_scale", 0.5, 5.0
-                ),
-                "menu_row_height_scale": profile_number(
-                    raw_profile["menu_row_height_scale"],
-                    "menu_row_height_scale",
-                    0.5,
-                    4.0,
-                ),
-                "keyboard_height_ratio": profile_number(
-                    raw_profile["keyboard_height_ratio"],
-                    "keyboard_height_ratio",
-                    0.25,
-                    0.75,
-                ),
-            }
-            profiles[resolution] = profile
-        return profiles
-    if key == "content_source":
-        return validate_mode(value)
-    if key == "full_refresh_interval":
+        profiles[resolution] = {
+            name: profile_number(profile[name], name, *bounds)
+            for name, bounds in _PROFILE_BOUNDS.items()
+        }
+    return profiles
+
+
+def _full_refresh_interval(value: Any) -> int:
+    try:
+        interval = int(str(value))
+    except ValueError as error:
+        raise ValueError("Full refresh interval must be a whole number") from error
+    if not 0 <= interval <= 2147483647:
+        raise ValueError("Full refresh interval must be between 0 and 2147483647")
+    return interval
+
+
+def _rotation(value: Any) -> int:
+    try:
+        rotation = int(value) % 360
+    except (TypeError, ValueError) as error:
+        raise ValueError("rotation must be 0, 90, 180, or 270") from error
+    if rotation not in {0, 90, 180, 270}:
+        raise ValueError("rotation must be 0, 90, 180, or 270")
+    return rotation
+
+
+_INTEGER_BOUNDS = {
+    "local_image_refresh_rate": (1, 86400),
+    "retry_interval": (5, 86400),
+    "battery_low_threshold": (1, 100),
+    "frontlight_brightness": (1, 100),
+}
+
+_VALIDATORS = {
+    "qt_backend": validate_qt_backend,
+    "api_key": _api_key,
+    "friendly_id": validate_friendly_id,
+    "device_name": validate_device_name,
+    "base_url": validate_base_url,
+    "language": _language,
+    "ui_profiles": _ui_profiles,
+    "content_source": validate_mode,
+    "full_refresh_interval": _full_refresh_interval,
+    "rotation": _rotation,
+    "dark_mode": bool,
+    "frontlight_enabled": bool,
+    "sleep_between_refreshes": bool,
+    "local_image_shuffle": bool,
+    "first_time_setup_complete": bool,
+    "identify_assigned": bool,
+}
+
+
+def validate_value(key: str, value: Any) -> Any:
+    if key in _INTEGER_BOUNDS:
+        minimum, maximum = _INTEGER_BOUNDS[key]
         try:
-            interval = int(str(value))
-        except ValueError as error:
-            raise ValueError("Full refresh interval must be a whole number") from error
-        if not 0 <= interval <= 2147483647:
-            raise ValueError("Full refresh interval must be between 0 and 2147483647")
-        return interval
-    if key == "rotation":
-        try:
-            rotation = int(value) % 360
-        except (TypeError, ValueError) as error:
-            raise ValueError("rotation must be 0, 90, 180, or 270") from error
-        if rotation not in {0, 90, 180, 270}:
-            raise ValueError("rotation must be 0, 90, 180, or 270")
-        return rotation
-    if key in {
-        "local_image_refresh_rate",
-        "retry_interval",
-        "battery_low_threshold",
-        "frontlight_brightness",
-    }:
-        try:
-            interval = int(value)
+            number = int(value)
         except (TypeError, ValueError) as error:
             raise ValueError(f"{key} must be a number") from error
-        minimum = 5 if key == "retry_interval" else 1
-        maximum = (
-            100 if key in {"battery_low_threshold", "frontlight_brightness"} else 86400
-        )
-        if not minimum <= interval <= maximum:
+        if not minimum <= number <= maximum:
             raise ValueError(f"{key} must be between {minimum} and {maximum}")
-        return interval
-    if key in {
-        "dark_mode",
-        "frontlight_enabled",
-        "sleep_between_refreshes",
-        "local_image_shuffle",
-        "first_time_setup_complete",
-        "identify_assigned",
-    }:
-        return bool(value)
-    return value
+        return number
+    validator = _VALIDATORS.get(key)
+    return validator(value) if validator else value
 
 
 def profile_number(value: Any, name: str, minimum: float, maximum: float) -> float:
