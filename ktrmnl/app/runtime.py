@@ -14,6 +14,7 @@ from PyQt5.QtCore import (
     QUrl,
     pyqtSignal,
 )
+from PyQt5.QtGui import QGuiApplication
 from PyQt5.QtQml import QQmlApplicationEngine
 
 from ktrmnl.app.presentation import ContentPresentation
@@ -48,7 +49,7 @@ class ApplicationOptions:
 
 
 class InputRouter(QObject):
-    """Route all physical input through interrupt dismissal first."""
+    """Give active warnings first refusal on reader and focused editor input."""
 
     actionReceived = pyqtSignal(str)
     textReceived = pyqtSignal(str)
@@ -59,6 +60,26 @@ class InputRouter(QObject):
         self._controller = controller
         backend.actionReceived.connect(self._on_action)
         backend.textReceived.connect(self._on_text)
+        controller.batteryAlertChanged.connect(self._watch_battery_warning)
+        self._watch_battery_warning()
+
+    def _watch_battery_warning(self):
+        application = QGuiApplication.instance()
+        if self._controller.lowBatteryWarningActive:
+            application.installEventFilter(self)
+        else:
+            application.removeEventFilter(self)
+
+    def eventFilter(self, target, event):
+        if event.type() not in (QEvent.KeyPress, QEvent.InputMethod):
+            return False
+        if target is not QGuiApplication.focusObject():
+            return False
+        if event.type() == QEvent.InputMethod and not (
+            event.commitString() or event.preeditString()
+        ):
+            return False
+        return self._controller.handleInput("key")
 
     def _on_action(self, action: str) -> None:
         action = str(action)
@@ -75,6 +96,8 @@ class InputRouter(QObject):
         self.textReceived.emit(str(value))
 
     def close(self) -> None:
+        self._controller.batteryAlertChanged.disconnect(self._watch_battery_warning)
+        QGuiApplication.instance().removeEventFilter(self)
         self._backend.close()
 
 
