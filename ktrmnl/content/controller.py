@@ -123,7 +123,7 @@ class ContentController(QObject):
         self._network_ready_deadline = 0.0
         self._overlay = InterruptOverlay(self)
         self._overlay.changed.connect(self.interruptChanged)
-        self._overlay.statusChanged.connect(self._set_status)
+        self._overlay.changed.connect(self.statusChanged)
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.refresh)
@@ -174,7 +174,11 @@ class ContentController(QObject):
 
     @pyqtProperty(str, notify=statusChanged)
     def status(self) -> str:
-        return self._status
+        return (
+            "Interrupt: " + self._overlay.title
+            if self._overlay.active
+            else self._status
+        )
 
     @pyqtProperty(str, notify=modeChanged)
     def mode(self) -> str:
@@ -595,8 +599,7 @@ class ContentController(QObject):
         )
         if self._identifying or not self._overlay.active:
             self._set_image(outcome.path, presentation, identify=self._identifying)
-        if not self._overlay.active:
-            self._set_status("Content updated.")
+        self._set_status("Content updated.")
         self._set_presentation_state(PresentationState.READY)
         self._schedule(self._next_display_interval(outcome.special_function))
 
@@ -717,7 +720,7 @@ class ContentController(QObject):
             and self._mode is ContentMode.INTERRUPT
             and isinstance(item, InterruptMessage)
         ):
-            self._overlay.receive(item, self._status)
+            self._overlay.receive(item)
 
     @pyqtSlot(result=bool)
     def dismissInterrupt(self) -> bool:

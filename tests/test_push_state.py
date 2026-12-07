@@ -934,6 +934,19 @@ class PushStateTests(unittest.TestCase):
             self.assertFalse(content.interruptActive)
             self.assertEqual(content.status, previous_status)
 
+    def test_dismissing_interrupt_reveals_current_dashboard_error(self):
+        _, content, _, _, network, _ = self._ready_power(
+            mode="interrupt", suspended=False
+        )
+        content.publishInterrupt("Door opened", title="Door")
+        network.resultReady.emit(
+            network.requests[-1][0], DisplayFetchFailure("offline", "timeout")
+        )
+        self.assertEqual(content.status, "Interrupt: Door")
+        content.dismissInterrupt()
+        self.assertEqual(content.presentationState, "offline")
+        self.assertEqual(content.status, "Display offline: timeout")
+
     def test_http_push_displays_only_the_latest_transient_image(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

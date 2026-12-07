@@ -14,14 +14,12 @@ from ktrmnl.content.inbox import InterruptMessage
 class ActiveInterrupt:
     message: InterruptMessage
     deadline: float
-    previous_status: str
 
 
 class InterruptOverlay(QObject):
     """Own the active interrupt, expiry timer and last consumed sequence."""
 
     changed = pyqtSignal()
-    statusChanged = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -31,18 +29,12 @@ class InterruptOverlay(QObject):
         self._interrupt_timer.setSingleShot(True)
         self._interrupt_timer.timeout.connect(self._interrupt_timeout)
 
-    def receive(self, item: InterruptMessage, current_status: str) -> None:
+    def receive(self, item: InterruptMessage) -> None:
         if item.sequence <= self._interrupt_sequence:
             return
-        previous_status = (
-            self._interrupt.previous_status if self._interrupt else current_status
-        )
         self._interrupt_sequence = item.sequence
-        self._interrupt = ActiveInterrupt(
-            item, time.monotonic() + item.expires_in, previous_status
-        )
+        self._interrupt = ActiveInterrupt(item, time.monotonic() + item.expires_in)
         self._arm_interrupt_timer()
-        self.statusChanged.emit("Interrupt: " + item.title)
         self.changed.emit()
 
     def _arm_interrupt_timer(self) -> None:
@@ -63,11 +55,8 @@ class InterruptOverlay(QObject):
         if self._interrupt is None:
             return False
         self._interrupt_timer.stop()
-        previous_status = self._interrupt.previous_status
         self._interrupt = None
         self.changed.emit()
-        if previous_status:
-            self.statusChanged.emit(previous_status)
         return True
 
     @property
