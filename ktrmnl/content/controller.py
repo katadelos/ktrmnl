@@ -12,7 +12,7 @@ from urllib.parse import urljoin
 from PyQt5.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 
 from ktrmnl.config.defaults import ContentMode
-from ktrmnl.config.store import KtrmnlConfig, TrmnlAccess
+from ktrmnl.config.store import CREDENTIAL_KEYS, KtrmnlConfig, TrmnlAccess
 from ktrmnl.content.http import (
     SPECIAL_FUNCTION_HEADER,
     DisplayFetchFailure,
@@ -326,6 +326,33 @@ class ContentController(QObject):
         self._restart_mode(
             ContentMode(self.config.content_source), clear_image=clear_image
         )
+
+    def settings_changed(self, changed: set[str]) -> None:
+        if self._state is ContentState.CLOSED:
+            return
+        local_directory = "local_image_dir" in changed
+        if local_directory or "local_image_shuffle" in changed:
+            self._local_images.reset()
+        mode = ContentMode(self.config.content_source)
+        new_credentials = mode in {ContentMode.TRMNL, ContentMode.INTERRUPT} and bool(
+            CREDENTIAL_KEYS & changed
+        )
+        if mode != self._mode or new_credentials:
+            self._restart_mode(mode, clear_image=new_credentials)
+            return
+        if mode is ContentMode.LOCAL_IMAGES and local_directory:
+            self.refresh()
+            return
+        scheduled = self._paused_refresh.state if self._paused_refresh else self._state
+        if scheduled is ContentState.RETRY_SCHEDULED and "retry_interval" in changed:
+            self._schedule_retry()
+        elif (
+            mode is ContentMode.LOCAL_IMAGES
+            and scheduled is ContentState.SCHEDULED
+            and "local_image_refresh_rate" in changed
+        ):
+            self._set_refresh_rate(self.config.local_image_refresh_rate)
+            self._schedule(self._refresh_rate)
 
     def _restart_mode(
         self, requested: ContentMode, *, clear_image: bool = False

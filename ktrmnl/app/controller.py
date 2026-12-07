@@ -18,22 +18,14 @@ from ktrmnl.app.menu import SETTING_SPECS, SettingsMenu
 from ktrmnl.app.refresh import DisplayRefresh
 from ktrmnl.app.status import DeviceStatus
 from ktrmnl.config.defaults import TRMNL_URL
-from ktrmnl.config.store import KtrmnlConfig
+from ktrmnl.config.store import CREDENTIAL_KEYS, KtrmnlConfig
 from ktrmnl.config.validation import validate_base_url
 from ktrmnl.content.controller import ContentController
 
 LOGGER = logging.getLogger("ktrmnl.controller")
 
 
-CREDENTIAL_KEYS = {"base_url", "api_key", "friendly_id"}
 LIVE_SETTINGS = {"frontlight_enabled", "frontlight_brightness", "rotation", "dark_mode"}
-CONTENT_KEYS = CREDENTIAL_KEYS | {
-    "content_source",
-    "retry_interval",
-    "local_image_dir",
-    "local_image_shuffle",
-    "local_image_refresh_rate",
-}
 
 
 class UiState(Enum):
@@ -406,10 +398,7 @@ class KtrmnlController(QObject):
     def _settings_changed(self, changed: set[str]) -> None:
         if "full_refresh_interval" in changed:
             self._screen_changes = 0
-        if CONTENT_KEYS & changed:
-            self.content.reloadConfig(clear_image=bool(CREDENTIAL_KEYS & changed))
-        else:
-            self.content.setExternalStatus("Configuration updated.")
+        self.content.settings_changed(changed)
         if "rotation" in changed:
             self.rotationChanged.emit()
         if "dark_mode" in changed:

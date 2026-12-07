@@ -16,6 +16,8 @@ from ktrmnl.config.validation import (
     validate_value,
 )
 
+CREDENTIAL_KEYS = {"base_url", "api_key", "friendly_id"}
+
 
 class TrmnlAccess(Enum):
     NEED_SERVER = "TRMNL server not configured"
