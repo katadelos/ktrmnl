@@ -391,8 +391,8 @@ Rectangle {
             translator: root.translator
             secret: true
             maximumLength: 64
-            navigationSelected: navigation.focusZone === "field"
-            revealSelected: navigation.focusZone === "reveal"
+            navigationSelected: navigation.focusZone === EditorNavigation.Field
+            revealSelected: navigation.focusZone === EditorNavigation.Reveal
             placeholder: root.translatedText("keyboard.enter_password")
             onActivated: navigation.focusKeys()
             onTouched: navigation.touchField()
@@ -420,7 +420,7 @@ Rectangle {
             anchors.top: passwordField.bottom
             anchors.topMargin: root.theme.compactMargin
             visible: root.keyboardVisible && root.theme.navigationFocus
-            text: root.translatedText(navigation.focusZone === "keys"
+            text: root.translatedText(navigation.focusZone === EditorNavigation.Keys
                 ? "keyboard.navigation_hint" : "keyboard.cursor_hint")
             color: root.theme.ink
             font.family: root.theme.bodyFont
@@ -450,8 +450,8 @@ Rectangle {
                 theme: root.theme
                 leftText: root.translatedText("action.cancel")
                 rightText: root.translatedText("action.connect")
-                leftSelected: navigation.focusZone === "actions" && navigation.actionIndex === 0
-                rightSelected: navigation.focusZone === "actions" && navigation.actionIndex === 1
+                leftSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 0
+                rightSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 1
                 onLeftRequested: root.backRequested()
                 onRightRequested: root.submitPassword()
             }

@@ -6,32 +6,28 @@ QtObject {
     property var controller
     property var field
     property var keypad
-    enum Focus { Keys, FieldWithKeys, FieldWithActions, RevealWithKeys, RevealWithActions, Actions }
-    property int focusState: EditorNavigation.Keys
-    readonly property bool keyboardVisible: focusState === EditorNavigation.Keys
-        || focusState === EditorNavigation.FieldWithKeys || focusState === EditorNavigation.RevealWithKeys
-    readonly property string focusZone: focusState === EditorNavigation.Keys ? "keys"
-        : focusState === EditorNavigation.Actions ? "actions"
-        : focusState === EditorNavigation.FieldWithKeys || focusState === EditorNavigation.FieldWithActions
-          ? "field" : "reveal"
+    enum Zone { Keys, Field, Reveal, Actions }
+    property int focusZone: EditorNavigation.Keys
+    property bool keyboardVisible: true
     property int actionIndex: 1
     signal submitRequested()
     signal cancelRequested()
 
     function reset(numeric) {
-        focusState = EditorNavigation.Keys
         actionIndex = 1
         keypad.reset(numeric)
-        keypad.selectionActive = theme.navigationFocus
+        focusKeys()
     }
 
     function focusKeys() {
-        focusState = EditorNavigation.Keys
+        focusZone = EditorNavigation.Keys
+        keyboardVisible = true
         keypad.selectionActive = theme.navigationFocus
     }
 
     function focusActions() {
-        focusState = EditorNavigation.Actions
+        focusZone = EditorNavigation.Actions
+        keyboardVisible = false
         keypad.selectionActive = false
     }
 
@@ -41,7 +37,8 @@ QtObject {
     }
 
     function touchField() {
-        focusState = EditorNavigation.Keys
+        focusZone = EditorNavigation.Keys
+        keyboardVisible = true
         keypad.selectionActive = false
     }
 
@@ -62,44 +59,44 @@ QtObject {
                 && action !== "down" && action !== "select") return false
         theme.inputMode = Theme.Navigation
 
-        if (focusZone === "keys") {
-            if (!keypad.selectionActive) {
-                keypad.selectionActive = true
-            } else if (action === "up" && keypad.currentRow === 0) {
-                focusState = keyboardVisible ? EditorNavigation.FieldWithKeys : EditorNavigation.FieldWithActions
-                keypad.selectionActive = false
-            } else if (action === "down" && keypad.currentRow === keypad.rowCount - 1) {
-                focusActions()
-            } else {
-                keypad.handleAction(action)
-            }
-        } else if (focusZone === "field") {
-            if (action === "left" || action === "right") {
-                if (action === "right" && field.secret
-                        && field.editor.cursorPosition === field.text.length) {
-                    focusState = keyboardVisible ? EditorNavigation.RevealWithKeys : EditorNavigation.RevealWithActions
-                } else {
-                    field.editor.deselect()
-                    field.editor.cursorPosition = controller.textCursorPosition(
-                        field.text, field.editor.cursorPosition, action === "left" ? -1 : 1)
-                }
-            } else if (action === "up") {
-                focusActions()
-            } else {
-                focusKeys()
-            }
-        } else if (focusZone === "reveal") {
+        switch (focusZone) {
+        case EditorNavigation.Keys: moveOnKeyboard(action); break
+        case EditorNavigation.Field: moveInField(action); break
+        case EditorNavigation.Reveal:
             if (action === "select") field.toggleReveal()
-            else if (action === "left") focusState = keyboardVisible ? EditorNavigation.FieldWithKeys : EditorNavigation.FieldWithActions
+            else if (action === "left") focusZone = EditorNavigation.Field
             else if (action === "down") focusKeys()
             else focusActions()
-        } else {
+            break
+        case EditorNavigation.Actions:
             if (action === "left" || action === "right") actionIndex = 1 - actionIndex
-            else if (action === "up") focusState = keyboardVisible ? EditorNavigation.FieldWithKeys : EditorNavigation.FieldWithActions
+            else if (action === "up") focusZone = EditorNavigation.Field
             else if (action === "down") focusKeys()
             else if (actionIndex === 0) cancelRequested()
             else submitRequested()
+            break
         }
         return true
+    }
+
+    function moveOnKeyboard(action) {
+        if (!keypad.selectionActive) keypad.selectionActive = true
+        else if (action === "up" && keypad.currentRow === 0) {
+            focusZone = EditorNavigation.Field
+            keypad.selectionActive = false
+        } else if (action === "down" && keypad.currentRow === keypad.rowCount - 1) focusActions()
+        else keypad.handleAction(action)
+    }
+
+    function moveInField(action) {
+        if (action === "up") focusActions()
+        else if (action === "down" || action === "select") focusKeys()
+        else if (action === "right" && field.secret && field.editor.cursorPosition === field.text.length)
+            focusZone = EditorNavigation.Reveal
+        else {
+            field.editor.deselect()
+            field.editor.cursorPosition = controller.textCursorPosition(
+                field.text, field.editor.cursorPosition, action === "left" ? -1 : 1)
+        }
     }
 }

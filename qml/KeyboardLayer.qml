@@ -88,8 +88,8 @@ Item {
         deviceIdInput: Boolean(root.definition.deviceIdInput)
         unitText: root.numberInput ? String(root.definition.unitText) : ""
         invalid: root.errorText.length > 0
-        navigationSelected: navigation.focusZone === "field"
-        revealSelected: navigation.focusZone === "reveal"
+        navigationSelected: navigation.focusZone === EditorNavigation.Field
+        revealSelected: navigation.focusZone === EditorNavigation.Reveal
         placeholder: root.translatedText(root.secret
             ? "keyboard.enter_api_token" : "keyboard.enter_value")
         onActivated: navigation.focusKeys()
@@ -117,8 +117,8 @@ Item {
             width: editorMessages.width
             text: root.errorText.length > 0 ? root.errorText
                   : root.numberInput ? String(root.definition.rangeHint)
-                  : root.theme.navigationFocus && navigation.focusZone !== "actions" ? root.translatedText(
-                        root.keyboardVisible && navigation.focusZone === "keys"
+                  : root.theme.navigationFocus && navigation.focusZone !== EditorNavigation.Actions ? root.translatedText(
+                        root.keyboardVisible && navigation.focusZone === EditorNavigation.Keys
                             ? "keyboard.navigation_hint" : "keyboard.cursor_hint") : ""
             textFormat: Text.PlainText
             color: root.theme.ink
@@ -138,8 +138,8 @@ Item {
         theme: root.theme
         leftText: root.translatedText("action.cancel")
         rightText: root.translatedText("action.save")
-        leftSelected: navigation.focusZone === "actions" && navigation.actionIndex === 0
-        rightSelected: navigation.focusZone === "actions" && navigation.actionIndex === 1
+        leftSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 0
+        rightSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 1
         onLeftRequested: root.cancelRequested()
         onRightRequested: root.saveValue()
     }
