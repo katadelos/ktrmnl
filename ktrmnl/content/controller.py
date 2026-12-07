@@ -334,7 +334,7 @@ class ContentController(QObject):
         if local_directory or "local_image_shuffle" in changed:
             self._local_images.reset()
         mode = ContentMode(self.config.content_source)
-        new_credentials = mode in {ContentMode.TRMNL, ContentMode.INTERRUPT} and bool(
+        new_credentials = mode.source is ContentMode.TRMNL and bool(
             CREDENTIAL_KEYS & changed
         )
         if mode != self._mode or new_credentials:
@@ -362,8 +362,10 @@ class ContentController(QObject):
         self._mode = requested
         if requested != previous:
             self.modeChanged.emit()
-        if clear_image or not {previous, requested}.issubset(
-            {ContentMode.TRMNL, ContentMode.INTERRUPT}
+        if (
+            clear_image
+            or previous.source is not requested.source
+            or requested.source is not ContentMode.TRMNL
         ):
             self._clear_image()
         self.refresh()
@@ -415,7 +417,7 @@ class ContentController(QObject):
             self._consume_latest_interrupt()
             return
         self._transition(ContentState.IDLE)
-        if self._mode in {ContentMode.TRMNL, ContentMode.INTERRUPT}:
+        if self._mode.source is ContentMode.TRMNL:
             self._refresh_trmnl()
         elif self._mode is ContentMode.LOCAL_IMAGES:
             self._refresh_local_images()
@@ -514,7 +516,7 @@ class ContentController(QObject):
             self._poll_network_ready()
         elif (
             self._state is ContentState.RETRY_SCHEDULED
-            and self._mode in {ContentMode.TRMNL, ContentMode.INTERRUPT}
+            and self._mode.source is ContentMode.TRMNL
             and self._presentation_state is PresentationState.OFFLINE
             and self.wifi.connected
         ):

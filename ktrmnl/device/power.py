@@ -14,6 +14,7 @@ from typing import Optional
 
 from PyQt5.QtCore import Q_ARG, QMetaObject, QObject, Qt, QTimer, pyqtSignal, pyqtSlot
 
+from ktrmnl.config.defaults import ContentMode
 from ktrmnl.content.controller import ContentState, RefreshDeadline
 
 LOGGER = logging.getLogger("ktrmnl.power")
@@ -141,7 +142,7 @@ class StockPower(QObject):
             bool(self.config.get("sleep_between_refreshes", True))
             and self.session.property("foreground")
             and self.controller.sleepReady
-            and self.content.mode in {"trmnl", "local_images"}
+            and not ContentMode(self.content.mode).push_mode
             and self.content.hasContent
             and self.content.state in {ContentState.SCHEDULED, ContentState.PAUSED}
             and not self.content.interruptActive

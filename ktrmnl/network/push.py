@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlparse
 
 from PyQt5.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
+from ktrmnl.config.defaults import ContentMode
+
 LOGGER = logging.getLogger("ktrmnl.push")
 
 
@@ -38,12 +40,6 @@ class ListenerState(Enum):
     LISTENING = "listening"
     STOPPING = "stopping"
     FAILED = "failed"
-
-
-class PushRoute(Enum):
-    OFF = ""
-    IMAGE = "http_push"
-    INTERRUPT = "interrupt"
 
 
 class PushWebServer(QObject):
@@ -82,7 +78,7 @@ class PushWebServer(QObject):
         self._thread = None
         self._state_lock = threading.RLock()
         self._state = ListenerState.STOPPED
-        self._route = PushRoute.OFF
+        self._route = ""
         self.error = ""
         controller.content.modeChanged.connect(self._reconcile)
         if hasattr(wifi, "stateChanged"):
@@ -109,7 +105,7 @@ class PushWebServer(QObject):
     @pyqtProperty(str, notify=capabilitiesChanged)
     def pushMode(self):
         with self._state_lock:
-            return self._route.value
+            return self._route
 
     @pyqtProperty(str, notify=runningChanged)
     def url(self):
@@ -121,15 +117,12 @@ class PushWebServer(QObject):
 
     @pyqtSlot()
     def _reconcile(self):
-        mode = self.controller.content.mode
-        route = {"interrupt": PushRoute.INTERRUPT, "http_push": PushRoute.IMAGE}.get(
-            mode, PushRoute.OFF
-        )
+        route = ContentMode(self.controller.content.mode).push_mode
         with self._state_lock:
-            changed = route is not self._route
+            changed = route != self._route
             self._route = route
             if self._state is not ListenerState.STOPPED:
-                if route is PushRoute.OFF:
+                if not route:
                     self._stop_listener(ListenerState.IDLE)
                 else:
                     self._start_listener()
@@ -285,8 +278,12 @@ class PushWebServer(QObject):
     def handle_post(self, request: BaseHTTPRequestHandler) -> None:
         parsed = urlparse(request.path)
         endpoint = {
-            "/push/image": (PushRoute.IMAGE, "image push", self._push_image),
-            "/push/interrupt": (PushRoute.INTERRUPT, "interrupt", self._push_interrupt),
+            "/push/image": (ContentMode.HTTP_PUSH, "image push", self._push_image),
+            "/push/interrupt": (
+                ContentMode.INTERRUPT,
+                "interrupt",
+                self._push_interrupt,
+            ),
         }.get(parsed.path)
         if endpoint is None:
             self._send(request, b"Not found\n", "text/plain; charset=utf-8", 404)

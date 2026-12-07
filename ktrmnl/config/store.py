@@ -8,7 +8,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
-from ktrmnl.config.defaults import DEFAULTS, TRMNL_URL, UI_PROFILE_DEFAULTS
+from ktrmnl.config.defaults import DEFAULTS, TRMNL_URL, UI_PROFILE_DEFAULTS, ContentMode
 from ktrmnl.config.validation import (
     profile_key,
     validate_mode,
@@ -257,7 +257,7 @@ class KtrmnlConfig:
     @property
     def identify_available(self) -> bool:
         return (
-            self.content_source in {"trmnl", "interrupt"}
+            ContentMode(self.content_source).source is ContentMode.TRMNL
             and self.trmnl_access is TrmnlAccess.DISPLAY
             and bool(self.get("identify_assigned"))
         )

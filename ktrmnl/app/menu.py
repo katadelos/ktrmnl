@@ -7,7 +7,7 @@ from typing import Dict, Mapping, Optional
 
 from PyQt5.QtCore import QLocale
 
-from ktrmnl.config.defaults import TRMNL_URL
+from ktrmnl.config.defaults import TRMNL_URL, ContentMode
 
 SETTING_SPECS: Dict[str, Dict[str, object]] = {
     "setting-content-source": {
@@ -45,34 +45,34 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
             {"value": TRMNL_URL, "label": "TRMNL.com"},
             {"value": "", "label": "BYOS"},
         ],
-        "modes": ("trmnl", "interrupt"),
+        "source": ContentMode.TRMNL,
     },
     "setting-device-id": {
         "service": "TRMNL.com",
         "key": "friendly_id",
         "deviceIdInput": True,
         "kind": "text",
-        "modes": ("trmnl", "interrupt"),
+        "source": ContentMode.TRMNL,
     },
     "setting-base-url": {
         "service": "BYOS",
         "key": "base_url",
         "kind": "text",
-        "modes": ("trmnl", "interrupt"),
+        "source": ContentMode.TRMNL,
     },
     "setting-api-key": {
         "service": "BYOS",
         "key": "api_key",
         "kind": "text",
         "secret": True,
-        "modes": ("trmnl", "interrupt"),
+        "source": ContentMode.TRMNL,
     },
     "setting-local-directory": {
         "key": "local_image_dir",
         "kind": "text",
         "editorTitleKey": "editor.local_directory",
         "editorTitle": "Image folder",
-        "modes": ("local_images",),
+        "source": ContentMode.LOCAL_IMAGES,
     },
     "setting-local-refresh": {
         "key": "local_image_refresh_rate",
@@ -82,12 +82,12 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
         "minimum": 1,
         "maximum": 86400,
         "unit": "seconds",
-        "modes": ("local_images",),
+        "source": ContentMode.LOCAL_IMAGES,
     },
     "setting-local-shuffle": {
         "key": "local_image_shuffle",
         "kind": "toggle",
-        "modes": ("local_images",),
+        "source": ContentMode.LOCAL_IMAGES,
     },
     "setting-rotation": {
         "key": "rotation",
@@ -245,9 +245,9 @@ class SettingsMenu:
                 "This firmware does not support choosing a Qt backend.",
             )
         spec = SETTING_SPECS.get(item_id, {})
-        modes = spec.get("modes")
-        if modes and self.config.content_source not in modes:
-            if modes == ("local_images",):
+        source = spec.get("source")
+        if source and source is not ContentMode(self.config.content_source).source:
+            if source is ContentMode.LOCAL_IMAGES:
                 return self._t(
                     "setting.requires_local_images",
                     "Select Local images to edit this setting.",

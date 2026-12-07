@@ -10,6 +10,17 @@ class ContentMode(str, Enum):
     LOCAL_IMAGES = "local_images"
     HTTP_PUSH = "http_push"
 
+    @property
+    def source(self) -> ContentMode:
+        """Interrupt mode overlays messages on the TRMNL dashboard."""
+        return ContentMode.TRMNL if self is ContentMode.INTERRUPT else self
+
+    @property
+    def push_mode(self) -> str:
+        return (
+            self.value if self in {ContentMode.INTERRUPT, ContentMode.HTTP_PUSH} else ""
+        )
+
 
 TRMNL_URL = "https://trmnl.com"
 CONTENT_MODES = tuple(mode.value for mode in ContentMode)
