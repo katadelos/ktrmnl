@@ -1,16 +1,20 @@
 import QtQuick 2.15
-import "Strings.js" as Strings
 
 Rectangle {
     id: root
-    objectName: "deviceIdentifierPage"
     property var theme
-    property string identifier: ""
+    property string title
+    property bool fitTitle: false
+    property real maximumWidth: width
+    property alias actionText: button.text
+    property alias actionObjectName: button.objectName
     property string caption: ""
     function handleAction(action) {
-        if (["select", "right", "back", "left", "menu"].includes(action)) backRequested()
+        if (action === "select" || action === "right") accepted()
+        else if (["back", "left", "menu"].includes(action)) backRequested()
     }
 
+    signal accepted()
     signal backRequested()
 
     color: theme.paper
@@ -18,13 +22,13 @@ Rectangle {
     Column {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: -Math.round(18 * root.theme.scale)
-        width: parent.width - root.theme.outerMargin * 2
+        width: Math.min(parent.width - root.theme.outerMargin * 2, root.maximumWidth)
         spacing: Math.round(34 * root.theme.scale)
 
         Text {
             width: parent.width
-            height: Math.round(root.height * 0.25)
-            text: root.identifier
+            height: root.fitTitle ? Math.round(root.height * 0.25) : implicitHeight
+            text: root.title
             textFormat: Text.PlainText
             color: root.theme.ink
             font.family: root.theme.displayFont
@@ -32,7 +36,7 @@ Rectangle {
                 Math.min(root.width * 0.19, root.height * 0.23)
             )
             font.bold: true
-            fontSizeMode: Text.Fit
+            fontSizeMode: root.fitTitle ? Text.Fit : Text.FixedSize
             minimumPixelSize: root.theme.headingSize
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -51,14 +55,13 @@ Rectangle {
         }
 
         ActionButton {
-            objectName: "identifierBackButton"
+            id: button
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Math.round(340 * root.theme.scale))
             theme: root.theme
-            text: Strings.text("action.back")
             primary: true
             selected: true
-            onRequested: root.backRequested()
+            onRequested: root.accepted()
         }
     }
 }

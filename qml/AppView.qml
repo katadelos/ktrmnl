@@ -408,13 +408,18 @@ FocusScope {
         }
     }
 
-    FirstRunWelcome {
+    CenteredActionPage {
         id: welcomePage
         anchors.fill: parent
         visible: root.activePage === welcomePage
         z: 45
         theme: theme
-        onBeginRequested: root.beginFirstRunSetup()
+        objectName: "firstRunWelcome"
+        maximumWidth: Math.round(520 * theme.scale)
+        title: "ktrmnl"
+        actionText: Strings.text("onboarding.begin_setup")
+        actionObjectName: "firstRunStartButton"
+        onAccepted: root.beginFirstRunSetup()
         onBackRequested: root.showFirstRunPreview()
     }
 
@@ -438,13 +443,18 @@ FocusScope {
         onBackRequested: root.beginFirstRunSetup()
     }
 
-    DeviceIdentifierPage {
+    CenteredActionPage {
         id: identifierPage
         anchors.fill: parent
         visible: root.activePage === identifierPage
         z: 45
         theme: theme
-        identifier: root.destination === "wifi-mac"
+        objectName: "deviceIdentifierPage"
+        actionText: Strings.text("action.back")
+        actionObjectName: "identifierBackButton"
+        fitTitle: true
+        onAccepted: root.backFromMenu()
+        title: root.destination === "wifi-mac"
             ? (root.controller.wifiMac || Strings.text("detail.unavailable"))
             : root.controller.friendlyId
         caption: root.destination === "wifi-mac"
