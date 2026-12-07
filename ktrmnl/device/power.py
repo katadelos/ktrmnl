@@ -37,6 +37,22 @@ class SleepAttempt:
     refresh: Optional[RefreshDeadline] = None
     paused_at: float = 0.0
 
+    def remaining_refresh_ms(self, sleep_gap_ms: int = 0) -> int:
+        if self.refresh is None:
+            return 0
+        # Some devices stop the monotonic clock during suspend. The HAL reports
+        # only that missing portion in sleep_gap_ms.
+        awake_ms = max(0, int((time.monotonic() - self.paused_at) * 1000))
+        return max(0, self.refresh.remaining_ms - awake_ms - max(0, sleep_gap_ms))
+
+    def timed_sleep_seconds(self, limit: int) -> int:
+        remaining = self.remaining_refresh_ms()
+        if remaining < 1000:
+            return 0
+        if limit <= 0:
+            raise RuntimeError("Timed wake is unavailable on this device.")
+        return min(limit, math.ceil(remaining / 1000))
+
 
 class StockPower(QObject):
     _finished = pyqtSignal(object, object, object)
@@ -273,20 +289,13 @@ class StockPower(QObject):
                     if attempt.manual:
                         result = self.hal.suspend(cancelled=attempt.cancel.is_set)
                     else:
-                        remaining = attempt.refresh.remaining_ms - int(
-                            (time.monotonic() - attempt.paused_at) * 1000
+                        seconds = attempt.timed_sleep_seconds(
+                            int(status["max_sleep_seconds"])
                         )
-                        if remaining < 1000:
-                            break
-                        limit = int(status["max_sleep_seconds"])
-                        if limit <= 0:
-                            raise RuntimeError(
-                                "Timed wake is unavailable on this device."
+                        if seconds:
+                            result = self.hal.suspend_for(
+                                seconds, cancelled=attempt.cancel.is_set
                             )
-                        result = self.hal.suspend_for(
-                            min(limit, math.ceil(remaining / 1000)),
-                            cancelled=attempt.cancel.is_set,
-                        )
                     break
                 reason = str(status["reason"])
                 if "usb" in reason.lower():
@@ -333,16 +342,12 @@ class StockPower(QObject):
         slept_ms = int(result.get("slept_ms", 0))
         if slept_ms:
             self.content.reset_network_after_sleep()
-        elapsed_ms = max(0, int((time.monotonic() - attempt.paused_at) * 1000)) + max(
-            0, int(result.get("sleep_gap_ms", 0))
-        )
+        remaining_ms = attempt.remaining_refresh_ms(int(result.get("sleep_gap_ms", 0)))
         reason = str(result.get("reason", "UNKNOWN"))
         # An RTC can wake early, or split a long refresh over several sleeps.
-        due = (
-            attempt.refresh is not None
-            and elapsed_ms + 1000 >= attempt.refresh.remaining_ms
+        rtc_refresh = bool(
+            slept_ms and reason == "RTC" and not attempt.manual and remaining_ms <= 1000
         )
-        rtc_refresh = bool(slept_ms and reason == "RTC" and not attempt.manual and due)
         if slept_ms:
             LOGGER.info("resumed reason=%s slept_ms=%s", reason, slept_ms)
             self._wake_guard_until = time.monotonic() + 1.5
@@ -364,7 +369,7 @@ class StockPower(QObject):
         # Content's WAITING_NETWORK state handles a due update after RTC wake.
         self.wifi.resume_polling(after_sleep=bool(slept_ms))
         self.content.resume_refresh(
-            attempt.refresh, elapsed_ms=elapsed_ms, refresh=rtc_refresh
+            attempt.refresh, remaining_ms=remaining_ms, refresh=rtc_refresh
         )
         if slept_ms:
             self.controller.refreshDeviceStatus()

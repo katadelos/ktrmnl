@@ -391,13 +391,13 @@ class ContentController(QObject):
     def resume_refresh(
         self,
         token: Optional[RefreshDeadline],
-        elapsed_ms: int = 0,
         *,
+        remaining_ms: Optional[int] = None,
         refresh: bool = False,
     ) -> bool:
         if not self.refresh_paused(token):
             return False
-        remaining = token.remaining_ms - max(0, int(elapsed_ms))
+        remaining = token.remaining_ms if remaining_ms is None else remaining_ms
         if refresh or remaining <= 0:
             self.refresh()
         else:
