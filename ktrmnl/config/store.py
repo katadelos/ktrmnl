@@ -107,18 +107,7 @@ class KtrmnlConfig:
             return self._values.get(key, default)
 
     def set(self, key: str, value: Any, persist: bool = True) -> None:
-        if key not in DEFAULTS:
-            raise KeyError(key)
-        value = validate_value(key, value)
-        with self._lock:
-            previous = self._values[key]
-            self._values[key] = value
-            if persist:
-                try:
-                    self.save()
-                except OSError:
-                    self._values[key] = previous
-                    raise
+        self.update({key: value}, persist=persist)
 
     def update(self, values: Mapping[str, Any], persist: bool = True) -> None:
         """Validate and update several settings in one atomic file write."""
