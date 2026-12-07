@@ -47,11 +47,6 @@
       {"id": "show-wifi-mac", "labelKey": "system.wifi_mac", "label": "Wi-Fi MAC address", "detail": ""},
       {"id": "setting-battery-threshold", "labelKey": "setting.battery_threshold", "label": "Low battery warning", "detail": ""},
       {"id": "clear-config", "labelKey": "config.reset", "label": "Reset app settings", "detail": ""}
-    ],
-    "status": [],
-    "wifi": [],
-    "wifi-password": [],
-    "wifi-connect": [],
-    "language": []
+    ]
   }
 }
