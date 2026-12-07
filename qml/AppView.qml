@@ -297,30 +297,15 @@ FocusScope {
         else openSetting(item.id)
     }
 
-    // Raw reader buttons are described in physical axes. Qt keyboard events
-    // already describe the logical viewport and therefore bypass this mapping.
+    readonly property var directions: ["up", "right", "down", "left"]
+
+    // Map physical reader buttons back into the rotated viewport.
+    // Qt keyboard events already use viewport coordinates.
     function orientedAction(action) {
-        var rotation = ((-displayRotation % 360) + 360) % 360
-        if (action !== "up" && action !== "down" && action !== "left" && action !== "right") return action
-        if (rotation === 90) {
-            if (action === "up") return "right"
-            if (action === "right") return "down"
-            if (action === "down") return "left"
-            return "up"
-        }
-        if (rotation === 180) {
-            if (action === "up") return "down"
-            if (action === "right") return "left"
-            if (action === "down") return "up"
-            return "right"
-        }
-        if (rotation === 270) {
-            if (action === "up") return "left"
-            if (action === "right") return "up"
-            if (action === "down") return "right"
-            return "down"
-        }
-        return action
+        var index = directions.indexOf(action)
+        if (index < 0) return action
+        var quarterTurns = displayRotation / 90
+        return directions[(index - quarterTurns + 4) % 4]
     }
 
     function handleAction(action) {
