@@ -294,24 +294,22 @@ class ContentController(QObject):
             self.refresh()
             return
         self.config.set("content_source", requested.value)
-        previous = self._mode
-        self._stop_current_mode()
-        self._mode = requested
-        self.modeChanged.emit()
-        if not {previous, requested}.issubset(
-            {ContentMode.TRMNL, ContentMode.INTERRUPT}
-        ):
-            self._clear_image()
-        self.refresh()
+        self._restart_mode(requested)
 
     @pyqtSlot()
     def reloadConfig(self, *, clear_image: bool = False) -> None:
         if self._state is ContentState.CLOSED:
             return
-        requested = ContentMode(self.config.content_source)
+        self._local_images.reset()
+        self._restart_mode(
+            ContentMode(self.config.content_source), clear_image=clear_image
+        )
+
+    def _restart_mode(
+        self, requested: ContentMode, *, clear_image: bool = False
+    ) -> None:
         previous = self._mode
         self._stop_current_mode()
-        self._local_images.reset()
         self._mode = requested
         if requested != previous:
             self.modeChanged.emit()
