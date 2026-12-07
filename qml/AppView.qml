@@ -6,18 +6,16 @@ FocusScope {
     objectName: "appView"
     focus: true
 
-    property var controller
-    property var frame
-    property var contentModel
-    property var wifiBackend
-    property var inputBackend
+    readonly property var controller: ktrmnl
+    readonly property var contentModel: content
+    readonly property var wifiBackend: wifi
     property color paperColor: "#ffffff"
     property color inkColor: "#000000"
     property real textScale: 1.0
     property real rowHeightScale: 1.0
     property real keyboardHeightRatio: 0.43
-    property bool initialMenuOpen: false
-    property string initialMenuPage: "root"
+    readonly property bool initialMenuOpen: runtimeInitialMenuOpen
+    readonly property string initialMenuPage: runtimeInitialMenuPage
 
     enum Overlay { NoOverlay, ClearConfig }
     enum Lifecycle { Constructing, Ready }
@@ -373,7 +371,7 @@ FocusScope {
     }
 
     Connections {
-        target: root.inputBackend
+        target: inputBridge
         function onActionReceived(action) { root.navigate(root.orientedAction(action)) }
         function onTextReceived(text) {
             if (root.textEditor) root.textEditor.insertText(text)
@@ -467,19 +465,9 @@ FocusScope {
         anchors.fill: parent
         visible: root.activePage === contentView
         theme: theme
-        imageSource: root.frame.source
-        imageRevision: root.frame.revision
-        imagePresentation: root.contentModel.imagePresentation
-        hasContent: root.contentModel.hasContent
-        showingIdentify: root.contentModel.showingIdentify
-        busy: root.contentModel.busy
-        presentationState: root.contentModel.presentationState
-        presentationDetail: root.contentModel.presentationDetail
-        statusText: root.contentModel.status
-        contentMode: root.contentModel.mode
-        hostedTrmnl: root.controller.hostedTrmnl
-        deviceId: root.controller.friendlyId
-        wifiMac: root.controller.wifiMac
+        frame: displayImage
+        contentModel: root.contentModel
+        controller: root.controller
         wifiConnected: Boolean(root.wifiBackend && root.wifiBackend.connected)
         onMenuRequested: function(touch) {
             if (touch) theme.inputMode = Theme.Touch

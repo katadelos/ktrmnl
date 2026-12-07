@@ -5,19 +5,9 @@ Rectangle {
     id: root
     objectName: "contentView"
     property var theme
-    property string imageSource: ""
-    property int imageRevision: 0
-    property string imagePresentation: "aspect_fit"
-    property bool hasContent: false
-    property bool showingIdentify: false
-    property bool busy: false
-    property string presentationState: "ready"
-    property string presentationDetail: ""
-    property string statusText: ""
-    property string contentMode: "trmnl"
-    property bool hostedTrmnl: false
-    property string deviceId: ""
-    property string wifiMac: ""
+    property var contentModel
+    property var frame
+    property var controller
     property bool wifiConnected: true
     enum RecoveryAction { Secondary, Primary }
     property int selectedAction: ContentView.Primary
@@ -34,33 +24,34 @@ Rectangle {
     color: theme.paper
 
     function resolveScreen() {
-        if (presentationState === "ready")
+        var state = contentModel.presentationState
+        if (state === "ready")
             return {title: "content.ready"}
-        if (presentationState === "loading")
+        if (state === "loading")
             return {title: "content.loading", body: "content.loading_message"}
 
-        var local = contentMode === "local_images"
+        var local = root.contentModel.mode === "local_images"
         if (!local && !wifiConnected)
             return {title: "content.wifi_disconnected", body: "content.wifi_disconnected_message",
                     primary: "wifi", secondary: "content"}
-        if (presentationState === "pairing" || presentationState === "wrong_device")
+        if (state === "pairing" || state === "wrong_device")
             return {title: "service.pair_title", pairing: true, primary: "retry", secondary: "content",
-                    detail: presentationState === "wrong_device" ? presentationDetail : ""}
-        if (presentationState === "empty") {
+                    detail: state === "wrong_device" ? root.contentModel.presentationDetail : ""}
+        if (state === "empty") {
             if (local)
                 return {title: "content.no_images", body: "content.no_images_message",
                         primary: "folder", secondary: "retry"}
-            if (contentMode === "http_push")
+            if (root.contentModel.mode === "http_push")
                 return {title: "content.waiting_image", body: "content.waiting_image_message", primary: "content"}
-            return {title: "content.empty", body: hostedTrmnl ? "service.enter_id" : "content.setup_message",
+            return {title: "content.empty", body: root.controller.hostedTrmnl ? "service.enter_id" : "content.setup_message",
                     primary: "content"}
         }
-        var offline = presentationState === "offline"
+        var offline = state === "offline"
         return {title: offline ? "content.server_unavailable" : "content.error",
                 body: offline ? "content.server_unavailable_message"
                               : local ? "content.local_error_message" : "content.error_message",
                 primary: local ? "folder" : "retry", secondary: local ? "retry" : "content",
-                detail: presentationDetail}
+                detail: root.contentModel.presentationDetail}
     }
 
     function actionLabel(action) {
@@ -89,7 +80,7 @@ Rectangle {
         else if (action === "select") {
             var target = selectedAction === ContentView.Secondary && secondaryAction
                          ? secondaryAction : primaryAction
-            if (target !== "retry" || !busy) recover(target)
+            if (target !== "retry" || !root.contentModel.busy) recover(target)
         } else return false
         return true
     }
@@ -98,7 +89,7 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         onClicked: {
-            if (root.showingIdentify && displayImage.visible) root.advanceRequested()
+            if (root.contentModel.showingIdentify && displayImage.visible) root.advanceRequested()
             else root.menuRequested(true)
         }
     }
@@ -107,17 +98,17 @@ Rectangle {
         id: displayImage
         objectName: "displayImage"
         anchors.fill: parent
-        visible: root.hasContent && root.imageSource.length > 0
+        visible: root.contentModel.hasContent && root.frame.source.length > 0
         source: visible
-                ? root.imageSource
-                  + (root.imageSource.indexOf("?") >= 0 ? "&" : "?")
-                  + "revision=" + root.imageRevision
+                ? root.frame.source
+                  + (root.frame.source.indexOf("?") >= 0 ? "&" : "?")
+                  + "revision=" + root.frame.revision
                 : ""
         cache: false
         asynchronous: false
         smooth: false
         mipmap: false
-        fillMode: root.imagePresentation === "pixel_exact"
+        fillMode: root.contentModel.imagePresentation === "pixel_exact"
                   ? Image.Pad : Image.PreserveAspectFit
     }
 
@@ -152,8 +143,8 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { instruction: Strings.text("service.add_device"), value: root.deviceId },
-                    { instruction: Strings.text("service.save_mac"), value: root.wifiMac }
+                    { instruction: Strings.text("service.add_device"), value: root.controller.friendlyId },
+                    { instruction: Strings.text("service.save_mac"), value: root.controller.wifiMac }
                 ]
 
                 Column {
@@ -200,7 +191,7 @@ Rectangle {
         Text {
             width: parent.width
             visible: !root.screen.pairing
-            text: root.screen.body ? Strings.text(root.screen.body) : root.statusText
+            text: root.screen.body ? Strings.text(root.screen.body) : root.contentModel.status
             color: root.theme.ink
             font.family: root.theme.bodyFont
             font.pixelSize: root.theme.dialogBodySize
@@ -228,8 +219,8 @@ Rectangle {
             theme: root.theme
             leftText: root.actionLabel(root.secondaryAction)
             rightText: root.actionLabel(root.primaryAction)
-            rightEnabled: root.primaryAction !== "retry" || !root.busy
-            leftEnabled: root.secondaryAction !== "retry" || !root.busy
+            rightEnabled: root.primaryAction !== "retry" || !root.contentModel.busy
+            leftEnabled: root.secondaryAction !== "retry" || !root.contentModel.busy
             leftSelected: root.selectedAction === ContentView.Secondary
             rightSelected: root.selectedAction === ContentView.Primary
             onLeftRequested: root.recover(root.secondaryAction)
@@ -243,7 +234,7 @@ Rectangle {
             text: root.actionLabel(root.primaryAction)
             primary: Boolean(root.screen.primary)
             selected: true
-            enabled: root.primaryAction !== "retry" || !root.busy
+            enabled: root.primaryAction !== "retry" || !root.contentModel.busy
             onRequested: root.recover(root.primaryAction)
         }
 

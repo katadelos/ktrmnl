@@ -28,18 +28,11 @@ Window {
         width: ktrmnl.rotation % 180 === 0 ? root.width : root.height
         height: ktrmnl.rotation % 180 === 0 ? root.height : root.width
         rotation: ktrmnl.rotation
-        controller: ktrmnl
-        frame: displayImage
-        contentModel: content
-        wifiBackend: wifi
-        inputBackend: inputBridge
         paperColor: ktrmnl.darkMode ? "#000000" : "#ffffff"
         inkColor: ktrmnl.darkMode ? "#ffffff" : "#000000"
         textScale: runtimeTextScale
         rowHeightScale: runtimeRowHeightScale
         keyboardHeightRatio: runtimeKeyboardHeightRatio
-        initialMenuOpen: runtimeInitialMenuOpen
-        initialMenuPage: runtimeInitialMenuPage
     }
 
 }

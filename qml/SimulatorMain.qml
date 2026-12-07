@@ -48,18 +48,11 @@ Window {
     AppView {
         id: appView
         anchors.fill: parent
-        controller: ktrmnl
-        frame: displayImage
-        contentModel: content
-        wifiBackend: wifi
-        inputBackend: inputBridge
         paperColor: simulatorDisplay.nightMode ? "#000000" : "#ffffff"
         inkColor: simulatorDisplay.nightMode ? "#ffffff" : "#000000"
         textScale: simulatorControls.textScale
         rowHeightScale: simulatorControls.rowHeightScale
         keyboardHeightRatio: simulatorControls.keyboardHeightRatio
-        initialMenuOpen: runtimeInitialMenuOpen
-        initialMenuPage: runtimeInitialMenuPage
     }
 
     SimulatorPanel {
