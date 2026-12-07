@@ -107,6 +107,10 @@ class ContentPresentation(QObject):
     def presentationState(self) -> str:
         return self._source.presentationState
 
+    @pyqtProperty(str, notify=presentationStateChanged)
+    def presentationDetail(self) -> str:
+        return self._source.presentationDetail
+
     @pyqtProperty(str, notify=statusChanged)
     def status(self) -> str:
         return self._source.status

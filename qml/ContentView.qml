@@ -12,27 +12,18 @@ Rectangle {
     property bool showingIdentify: false
     property bool busy: false
     property string presentationState: "ready"
+    property string presentationDetail: ""
     property string statusText: ""
     property string contentMode: "trmnl"
     property bool hostedTrmnl: false
     property string deviceId: ""
     property string wifiMac: ""
-    readonly property bool pairing: presentationState === "pairing" || presentationState === "wrong_device"
     property bool wifiConnected: true
     enum RecoveryAction { Secondary, Primary }
     property int selectedAction: ContentView.Primary
-    readonly property bool localImages: contentMode === "local_images"
-    readonly property bool wifiDisconnected: !localImages && !wifiConnected
-    readonly property bool recoveryVisible: pairing || presentationState === "empty"
-                                             || presentationState === "offline"
-                                             || presentationState === "error"
-    readonly property string primaryAction: wifiDisconnected ? "wifi"
-        : localImages ? "folder"
-        : (pairing || presentationState === "offline" || presentationState === "error") ? "retry"
-        : "content"
-    readonly property string secondaryAction: wifiDisconnected ? "content"
-        : localImages ? "retry"
-        : primaryAction === "retry" ? "content" : ""
+    readonly property var screen: resolveScreen()
+    readonly property string primaryAction: screen.primary || "content"
+    readonly property string secondaryAction: screen.secondary || ""
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
     signal menuRequested()
@@ -49,42 +40,34 @@ Rectangle {
         return translator.text(String(key))
     }
 
-    function stateTitle() {
-        if (presentationState === "loading") return translatedText("content.loading")
-        if (recoveryVisible && wifiDisconnected) return translatedText("content.wifi_disconnected")
-        if (pairing) return translatedText("service.pair_title")
-        if (presentationState === "empty") {
-            if (localImages) return translatedText("content.no_images")
-            if (contentMode === "http_push") return translatedText("content.waiting_image")
-            return translatedText("content.empty")
-        }
-        if (presentationState === "offline") return translatedText("content.server_unavailable")
-        if (presentationState === "error") return translatedText("content.error")
-        return translatedText("content.ready")
-    }
+    function resolveScreen() {
+        if (presentationState === "ready")
+            return {title: "content.ready"}
+        if (presentationState === "loading")
+            return {title: "content.loading", body: "content.loading_message"}
 
-    function stateMessage() {
-        if (presentationState === "loading") return translatedText("content.loading_message")
-        if (recoveryVisible && wifiDisconnected) return translatedText("content.wifi_disconnected_message")
-        if (presentationState === "offline") return translatedText("content.server_unavailable_message")
+        var local = contentMode === "local_images"
+        if (!local && !wifiConnected)
+            return {title: "content.wifi_disconnected", body: "content.wifi_disconnected_message",
+                    primary: "wifi", secondary: "content"}
+        if (presentationState === "pairing" || presentationState === "wrong_device")
+            return {title: "service.pair_title", pairing: true, primary: "retry", secondary: "content",
+                    detail: presentationState === "wrong_device" ? presentationDetail : ""}
         if (presentationState === "empty") {
-            if (localImages) return translatedText("content.no_images_message")
-            if (contentMode === "http_push") return translatedText("content.waiting_image_message")
-            return translatedText(hostedTrmnl ? "service.enter_id" : "content.setup_message")
+            if (local)
+                return {title: "content.no_images", body: "content.no_images_message",
+                        primary: "folder", secondary: "retry"}
+            if (contentMode === "http_push")
+                return {title: "content.waiting_image", body: "content.waiting_image_message", primary: "content"}
+            return {title: "content.empty", body: hostedTrmnl ? "service.enter_id" : "content.setup_message",
+                    primary: "content"}
         }
-        if (presentationState === "error")
-            return translatedText(localImages ? "content.local_error_message" : "content.error_message")
-        return statusText
-    }
-
-    function stateDetail() {
-        if (presentationState === "wrong_device" && !wifiDisconnected) return statusText
-        if (wifiDisconnected || (presentationState !== "offline" && presentationState !== "error"))
-            return ""
-        var detail = statusText.trim()
-        if (detail === "TRMNL server not available." || detail === "Server unavailable.")
-            return ""
-        return detail.replace(/^(Display offline|Display error|Local image error|TRMNL server check failed|Push error):\s*/, "")
+        var offline = presentationState === "offline"
+        return {title: offline ? "content.server_unavailable" : "content.error",
+                body: offline ? "content.server_unavailable_message"
+                              : local ? "content.local_error_message" : "content.error_message",
+                primary: local ? "folder" : "retry", secondary: local ? "retry" : "content",
+                detail: presentationDetail}
     }
 
     function actionLabel(action) {
@@ -106,12 +89,9 @@ Rectangle {
         if (action === "left" || action === "up") selectedAction = ContentView.Secondary
         else if (action === "right" || action === "down") selectedAction = ContentView.Primary
         else if (action === "select") {
-            if (!recoveryVisible) contentSettingsRequested()
-            else {
-                var target = selectedAction === ContentView.Secondary && secondaryAction.length > 0
-                    ? secondaryAction : primaryAction
-                if (target !== "retry" || !busy) recover(target)
-            }
+            var target = selectedAction === ContentView.Secondary && secondaryAction
+                         ? secondaryAction : primaryAction
+            if (target !== "retry" || !busy) recover(target)
         } else return false
         return true
     }
@@ -151,7 +131,7 @@ Rectangle {
 
         Text {
             width: parent.width
-            text: root.stateTitle()
+            text: root.translatedText(root.screen.title)
             color: root.theme.ink
             font.family: root.theme.displayFont
             font.pixelSize: root.theme.titleSize
@@ -167,7 +147,7 @@ Rectangle {
         }
 
         Column {
-            visible: root.pairing && !root.wifiDisconnected
+            visible: Boolean(root.screen.pairing)
             width: parent.width
             spacing: root.theme.outerMargin
             bottomPadding: root.theme.compactMargin
@@ -221,8 +201,8 @@ Rectangle {
 
         Text {
             width: parent.width
-            visible: !root.pairing || root.wifiDisconnected
-            text: root.stateMessage()
+            visible: !root.screen.pairing
+            text: root.screen.body ? root.translatedText(root.screen.body) : root.statusText
             color: root.theme.ink
             font.family: root.theme.bodyFont
             font.pixelSize: root.theme.dialogBodySize
@@ -233,7 +213,7 @@ Rectangle {
 
         Text {
             width: parent.width
-            text: root.stateDetail()
+            text: root.screen.detail || ""
             visible: text.length > 0
             color: root.theme.ink
             font.family: root.theme.bodyFont
@@ -245,7 +225,7 @@ Rectangle {
         }
 
         ActionButtonRow {
-            visible: root.recoveryVisible && root.secondaryAction.length > 0
+            visible: root.secondaryAction.length > 0
             width: parent.width
             theme: root.theme
             leftText: root.actionLabel(root.secondaryAction)
@@ -259,25 +239,16 @@ Rectangle {
         }
 
         ActionButton {
-            visible: root.recoveryVisible && root.secondaryAction.length === 0
+            visible: root.secondaryAction.length === 0
             width: parent.width
             height: root.theme.rowHeight
             theme: root.theme
             text: root.actionLabel(root.primaryAction)
-            primary: true
+            primary: Boolean(root.screen.primary)
             selected: true
             enabled: root.primaryAction !== "retry" || !root.busy
             onRequested: root.recover(root.primaryAction)
         }
 
-        ActionButton {
-            visible: !root.recoveryVisible
-            width: parent.width
-            height: root.theme.rowHeight
-            theme: root.theme
-            text: root.translatedText("content.open_settings")
-            selected: true
-            onRequested: root.contentSettingsRequested()
-        }
     }
 }

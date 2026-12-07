@@ -885,6 +885,9 @@ class PushStateTests(unittest.TestCase):
                 DisplayFetchFailure("offline", "TRMNL server is unreachable"),
             )
             self.assertEqual(content.presentationState, "offline")
+            self.assertEqual(content.presentationDetail, "TRMNL server is unreachable")
+            content.setExternalStatus("Configuration updated.")
+            self.assertEqual(content.presentationDetail, "TRMNL server is unreachable")
 
             wifi.connected = True
             wifi.connectedChanged.emit()
@@ -893,6 +896,7 @@ class PushStateTests(unittest.TestCase):
             loop.exec_()
             self.assertEqual(len(network.requests), 2)
             self.assertEqual(content.presentationState, "loading")
+            self.assertEqual(content.presentationDetail, "")
 
     def test_queued_interrupt_is_consumed_on_mode_start_and_restored(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

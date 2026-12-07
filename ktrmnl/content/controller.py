@@ -111,6 +111,7 @@ class ContentController(QObject):
         self._image_revision = 0
         self._image_presentation = "aspect_fit"
         self._presentation_state = PresentationState.EMPTY
+        self._presentation_detail = ""
         self._status = "Ready"
         self._mode = ContentMode(config.content_source)
         self._refresh_rate = 0
@@ -166,6 +167,10 @@ class ContentController(QObject):
     def presentationState(self) -> str:
         return self._presentation_state.value
 
+    @pyqtProperty(str, notify=presentationStateChanged)
+    def presentationDetail(self) -> str:
+        return self._presentation_detail
+
     @pyqtProperty(str, notify=statusChanged)
     def status(self) -> str:
         return self._status
@@ -204,15 +209,26 @@ class ContentController(QObject):
             self._status = value
             self.statusChanged.emit()
 
-    def setExternalStatus(self, value: str, state: Optional[str] = None) -> None:
+    def setExternalStatus(
+        self, value: str, state: Optional[str] = None, *, detail: Optional[str] = None
+    ) -> None:
         self._set_status(value)
         if state is not None:
-            self._set_presentation_state(state)
+            if detail is None and state in {"error", "offline", "wrong_device"}:
+                detail = value
+            self._set_presentation_state(state, detail or "")
 
-    def _set_presentation_state(self, value: str) -> None:
-        value = PresentationState(value)
-        if value != self._presentation_state:
-            self._presentation_state = value
+    def _set_failure(
+        self, state: PresentationState, detail: str, prefix: str = ""
+    ) -> None:
+        self._set_status(prefix + detail)
+        self._set_presentation_state(state, detail)
+
+    def _set_presentation_state(self, value: str, detail: str = "") -> None:
+        state = PresentationState(value)
+        if (state, detail) != (self._presentation_state, self._presentation_detail):
+            self._presentation_state = state
+            self._presentation_detail = detail
             self.presentationStateChanged.emit()
 
     @property
@@ -500,8 +516,11 @@ class ContentController(QObject):
                 self._submit_network_request(mac)
                 return
         if time.monotonic() >= self._network_ready_deadline:
-            self._set_status("Display offline: Wi-Fi did not become ready")
-            self._set_presentation_state(PresentationState.OFFLINE)
+            self._set_failure(
+                PresentationState.OFFLINE,
+                "Wi-Fi did not become ready",
+                "Display offline: ",
+            )
             self._schedule_retry()
         else:
             self._set_status("Waiting for Wi-Fi. Connect in Network settings.")
@@ -550,8 +569,7 @@ class ContentController(QObject):
     def _request_failed(self, failure: DisplayFetchFailure) -> None:
         state = PresentationState(failure.presentation_state)
         if state in {PresentationState.PAIRING, PresentationState.WRONG_DEVICE}:
-            self._set_status(failure.detail)
-            self._set_presentation_state(state)
+            self._set_failure(state, failure.detail)
             self._transition(ContentState.IDLE)
             return
         LOGGER.warning(
@@ -566,8 +584,7 @@ class ContentController(QObject):
             if state is PresentationState.OFFLINE
             else "Display error: "
         )
-        self._set_status(prefix + failure.detail)
-        self._set_presentation_state(state)
+        self._set_failure(state, failure.detail, prefix)
         self._schedule_retry()
 
     def _display_received(self, outcome: DisplayFetchResult) -> None:
@@ -641,10 +658,11 @@ class ContentController(QObject):
             )
             self._set_presentation_state(PresentationState.EMPTY)
         else:
-            self._set_status(
-                "Local image error: " + (last_error or "no decodable images")
+            self._set_failure(
+                PresentationState.ERROR,
+                last_error or "no decodable images",
+                "Local image error: ",
             )
-            self._set_presentation_state(PresentationState.ERROR)
         self._schedule_retry()
 
     def _refresh_http_push(self) -> None:
@@ -682,8 +700,9 @@ class ContentController(QObject):
         try:
             destination = self._push_images.write(item)
         except OSError:
-            self._set_status("Push error: Image could not be displayed.")
-            self._set_presentation_state(PresentationState.ERROR)
+            self._set_failure(
+                PresentationState.ERROR, "Image could not be displayed.", "Push error: "
+            )
             return
         self._set_image(destination, "aspect_fit")
         self._set_status(f"Pushed image #{item.sequence}.")

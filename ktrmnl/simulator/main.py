@@ -181,7 +181,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     elif args.scenario == "empty":
         content.setExternalStatus("No local images.", "empty")
     elif args.scenario == "offline":
-        content.setExternalStatus("TRMNL server not available.", "offline")
+        content.setExternalStatus("TRMNL server not available.", "offline", detail="")
     elif args.scenario == "error":
         content.setExternalStatus("Invalid content response.", "error")
     elif args.scenario == "interrupt":

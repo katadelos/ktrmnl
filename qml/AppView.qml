@@ -667,6 +667,7 @@ FocusScope {
         showingIdentify: root.contentModel.showingIdentify
         busy: root.contentModel.busy
         presentationState: root.contentModel.presentationState
+        presentationDetail: root.contentModel.presentationDetail
         statusText: root.contentModel.status
         contentMode: root.contentModel.mode
         hostedTrmnl: root.controller.hostedTrmnl
