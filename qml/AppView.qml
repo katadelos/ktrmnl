@@ -29,7 +29,6 @@ FocusScope {
     readonly property string menuPage: destination === "editor" ? editorReturnPage
         : destination === "dashboard" ? "root" : destination
     property int menuIndex: 0
-    property var settingEditor: ({})
     property int languageIndex: 0
     property int appOverlayChoice: 0
     readonly property var pages: ({
@@ -37,7 +36,7 @@ FocusScope {
         "setup-welcome": welcomePage, "setup-guide": modeGuide, "setup-service": serviceChoice,
         "editor": keyboardLayer, "setup-device-id": keyboardLayer, "setup-url": keyboardLayer,
         "setup-token": keyboardLayer, "trmnl-id": identifierPage, "wifi-mac": identifierPage,
-        "wifi": wifiPage, "wifi-password": wifiPage, "wifi-connect": wifiPage, "status": statusPage
+        "wifi": wifiPage, "wifi-password": keyboardLayer, "wifi-connect": wifiPage, "status": statusPage
     })
     readonly property Item activePage: pages[destination] || settingsMenu
     readonly property bool onboardingActive: destination.startsWith("setup-")
@@ -52,8 +51,7 @@ FocusScope {
         controller && controller.lowBatteryWarningActive
     )
     readonly property bool uiModalActive: uiPolicy(destination, overlay) === "modal"
-    readonly property bool entryKeyboardVisible: destination === "wifi-password"
-        ? wifiPage.keyboardVisible : (settingEditing && keyboardLayer.keyboardVisible)
+    readonly property bool entryKeyboardVisible: settingEditing && keyboardLayer.keyboardVisible
     readonly property int displayRotation: controller.rotation
     readonly property int menuRowHeight: theme.rowHeight
     readonly property string activeLanguage: translator ? String(translator.language) : "en"
@@ -175,13 +173,13 @@ FocusScope {
         var urlField = next === "setup-url"
         var tokenField = next === "setup-token"
         var titleKey = urlField ? "setting.server_url" : tokenField ? "setting.api_token" : "setting.device_id"
-        settingEditor = {
+        var definition = {
             editorTitle: (next === "setup-device-id" ? "TRMNL.com" : "BYOS") + " · " + translatedText(titleKey),
             kind: "text", secret: tokenField, deviceIdInput: next === "setup-device-id",
             value: urlField ? setupUrl : next === "setup-device-id" && controller.hostedTrmnl ? controller.friendlyId : ""
         }
         showScreen(next)
-        keyboardLayer.begin(settingEditor)
+        keyboardLayer.begin(definition)
     }
 
     function showClearConfigConfirmation() {
@@ -226,8 +224,14 @@ FocusScope {
         showScreen(page)
         if (activePage === settingsMenu) controller.openMenuPage(page)
         if (page === "wifi") wifiBackend.scan()
-        if (page === "wifi-password")
-            Qt.callLater(function() { wifiPage.focusPassword() })
+        if (page === "wifi-password") {
+            keyboardLayer.begin({
+                editorTitle: translatedText("wifi.password"), secret: true, maximumLength: 64,
+                subtitle: wifiBackend.selectedSsid ? wifiBackend.selectedSsid + "  ·  " + wifiBackend.selectedSecurity
+                                                   : translatedText("wifi.current_network"),
+                placeholderKey: "keyboard.enter_password", submitKey: "action.connect"
+            })
+        }
     }
 
     readonly property var menuParents: ({
@@ -244,7 +248,8 @@ FocusScope {
 
     function closeMenu() { showScreen("dashboard") }
     function closeEditor() {
-        if (destination === "setup-token") openSetupField("setup-url")
+        if (destination === "wifi-password") backFromMenu()
+        else if (destination === "setup-token") openSetupField("setup-url")
         else if (setupEditing) openServiceChoice()
         else showScreen(editorReturnPage)
     }
@@ -271,7 +276,6 @@ FocusScope {
             cycleChoice(itemId, 1)
         } else {
             editorReturnPage = destination
-            settingEditor = definition
             showScreen("editor")
             keyboardLayer.begin(definition)
         }
@@ -296,8 +300,8 @@ FocusScope {
             return
         }
         var wasConfigured = controller.trmnlConfigured
-        if (!controller.applySetting(String(settingEditor.itemId), value)) return
-        if (settingEditor.itemId === "setting-device-id" || (!wasConfigured && controller.trmnlConfigured)) closeMenu()
+        if (!controller.applySetting(String(keyboardLayer.definition.itemId), value)) return
+        if (keyboardLayer.definition.itemId === "setting-device-id" || (!wasConfigured && controller.trmnlConfigured)) closeMenu()
         else closeEditor()
     }
 
@@ -321,7 +325,6 @@ FocusScope {
             var network = wifiBackend.networks[index]
             wifiBackend.selectNetwork(network.ssid)
             if (wifiBackend.requiresPassword) {
-                wifiPage.clearPassword()
                 openMenu("wifi-password")
             } else if (wifiBackend.connectNetwork(network.ssid, "")) {
                 openMenu("wifi-connect")
@@ -421,8 +424,7 @@ FocusScope {
         [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back",
         [Qt.Key_M]: "menu", [Qt.Key_R]: "next", [Qt.Key_Home]: "home"
     })
-    readonly property var textEditor: destination === "wifi-password" ? wifiPage
-                                      : settingEditing ? keyboardLayer : null
+    readonly property var textEditor: settingEditing ? keyboardLayer : null
 
     Keys.onPressed: function(event) {
         if (controller.handleInput("key")) {
@@ -595,8 +597,11 @@ FocusScope {
         theme: theme
         translator: root.translator
         controller: root.controller
-        errorText: root.controller.settingError
-        onSaveRequested: function(value) { root.saveSetting(value) }
+        errorText: root.destination === "wifi-password" ? "" : root.controller.settingError
+        onSaveRequested: function(value) {
+            if (root.destination === "wifi-password") root.submitPassword(value)
+            else root.saveSetting(value)
+        }
         onCancelRequested: root.closeEditor()
     }
 
@@ -622,18 +627,13 @@ FocusScope {
         visible: root.activePage === wifiPage
         theme: theme
         translator: root.translator
-        controller: root.controller
         wifiBackend: root.wifiBackend
         page: root.menuPage
         selectedIndex: root.menuIndex
         onSelectionRequested: function(index) { if (visible) root.menuIndex = index }
         onNetworkActivated: function(index) { root.selectWifiIndex(index) }
         onBackRequested: root.backFromMenu()
-        onPasswordSubmitted: function(password) { root.submitPassword(password) }
-        onPasswordEditRequested: {
-            wifiPage.clearPassword()
-            root.openMenu("wifi-password")
-        }
+        onPasswordEditRequested: root.openMenu("wifi-password")
     }
 
     InterruptOverlay {

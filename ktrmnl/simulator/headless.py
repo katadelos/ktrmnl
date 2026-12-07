@@ -48,17 +48,8 @@ class HeadlessController(QObject):
 
     def state(self) -> Dict[str, Any]:
         root = self._root()
-        secret_editor_name = (
-            "wifiPage"
-            if str(root.property("menuPage")) == "wifi-password"
-            else "settingsKeyboardLayer"
-        )
-        secret_editor = root.findChild(QObject, secret_editor_name)
-        keyboard = (
-            secret_editor.findChild(QObject, "onScreenKeyboard")
-            if secret_editor
-            else None
-        )
+        editor = root.findChild(QObject, "fieldEditor")
+        keyboard = editor.findChild(QObject, "onScreenKeyboard")
         first_run_start = root.findChild(QObject, "firstRunStartButton")
         return {
             "ui": {
@@ -66,14 +57,7 @@ class HeadlessController(QObject):
                 "menuPage": str(root.property("menuPage")),
                 "menuIndex": int(root.property("menuIndex")),
                 "keyboardVisible": bool(root.property("keyboardVisible")),
-                "secretRevealed": bool(
-                    secret_editor
-                    and secret_editor.property(
-                        "passwordRevealed"
-                        if secret_editor_name == "wifiPage"
-                        else "secretRevealed"
-                    )
-                ),
+                "secretRevealed": bool(editor.property("secretRevealed")),
                 "keyboardSelectionActive": bool(
                     keyboard and keyboard.property("selectionActive")
                 ),

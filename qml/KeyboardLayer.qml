@@ -2,7 +2,7 @@ import QtQuick 2.15
 
 Item {
     id: root
-    objectName: "settingsKeyboardLayer"
+    objectName: "fieldEditor"
     property var theme
     property var translator
     property var controller
@@ -70,11 +70,27 @@ Item {
         title: String(root.definition.editorTitle || "")
     }
 
+    Text {
+        id: subtitle
+        anchors.left: editorField.left
+        anchors.right: editorField.right
+        anchors.top: editorHeader.bottom
+        anchors.topMargin: root.theme.compactMargin
+        visible: text.length > 0
+        text: root.definition.subtitle || ""
+        textFormat: Text.PlainText
+        color: root.theme.ink
+        font.family: root.theme.displayFont
+        font.pixelSize: root.theme.bodySize
+        font.bold: true
+        elide: Text.ElideRight
+    }
+
     TextEntry {
         id: editorField
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: editorHeader.bottom
+        anchors.top: subtitle.visible ? subtitle.bottom : editorHeader.bottom
         anchors.leftMargin: root.theme.outerMargin
         anchors.rightMargin: root.theme.outerMargin
         anchors.topMargin: root.theme.compactMargin
@@ -82,14 +98,15 @@ Item {
         theme: root.theme
         translator: root.translator
         secret: root.secret
+        maximumLength: root.definition.maximumLength || 4096
         numeric: root.numberInput
         deviceIdInput: Boolean(root.definition.deviceIdInput)
         unitText: root.numberInput ? String(root.definition.unitText) : ""
         invalid: root.errorText.length > 0
         navigationSelected: navigation.focusZone === EditorNavigation.Field
         revealSelected: navigation.focusZone === EditorNavigation.Reveal
-        placeholder: root.translatedText(root.secret
-            ? "keyboard.enter_api_token" : "keyboard.enter_value")
+        placeholder: root.translatedText(root.definition.placeholderKey
+            || (root.secret ? "keyboard.enter_api_token" : "keyboard.enter_value"))
         onActivated: navigation.focusKeys()
         onTouched: navigation.touchField()
         onNavigationRequested: function(action) { navigation.handleAction(action) }
@@ -135,7 +152,7 @@ Item {
         visible: !root.keyboardVisible
         theme: root.theme
         leftText: root.translatedText("action.cancel")
-        rightText: root.translatedText("action.save")
+        rightText: root.translatedText(root.definition.submitKey || "action.save")
         leftSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 0
         rightSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 1
         onLeftRequested: root.cancelRequested()
@@ -152,7 +169,7 @@ Item {
         theme: root.theme
         translator: root.translator
         target: editorField.editor
-        submitLabel: root.translatedText("action.save")
+        submitLabel: root.translatedText(root.definition.submitKey || "action.save")
         onSubmitRequested: root.saveValue()
     }
 }

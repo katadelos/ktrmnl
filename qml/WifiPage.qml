@@ -5,13 +5,9 @@ Rectangle {
     objectName: "wifiPage"
     property var theme
     property var translator
-    property var controller
     property var wifiBackend
     property string page: "wifi"
     property int selectedIndex: 0
-    property alias passwordText: passwordField.text
-    property alias passwordRevealed: passwordField.revealed
-    readonly property bool keyboardVisible: navigation.keyboardVisible
     property int previousNetworkCount: -1
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
@@ -22,7 +18,6 @@ Rectangle {
     signal networkActivated(int index)
     signal selectionRequested(int index)
     signal backRequested()
-    signal passwordSubmitted(string password)
     signal passwordEditRequested()
 
     color: theme.paper
@@ -38,33 +33,11 @@ Rectangle {
     }
 
     function pageTitle() {
-        if (page === "wifi-password") return translatedText("wifi.password")
         if (page === "wifi-connect") return translatedText("wifi.connection")
         return translatedText("wifi.setup")
     }
 
-    function insertText(text) {
-        if (page === "wifi-password") keyboard.insert(String(text))
-    }
-    function deletePreviousCharacter() {
-        if (page === "wifi-password") keyboard.erase()
-    }
-    function clearPassword() {
-        passwordField.text = ""
-        passwordField.conceal()
-        focusPassword()
-    }
-    function focusPassword() {
-        navigation.reset(false)
-        Qt.callLater(function() {
-            if (!root.visible || root.page !== "wifi-password") return
-            passwordField.editor.cursorPosition = passwordField.text.length
-            passwordField.editor.forceActiveFocus()
-        })
-    }
-    function dismissKeyboard() { navigation.focusActions() }
     function handleAction(action) {
-        if (page === "wifi-password") return navigation.handleAction(action)
         if (page === "wifi-connect") {
             if (action === "select" || action === "right") {
                 if (!activateConnectionAction()) backRequested()
@@ -89,20 +62,6 @@ Rectangle {
         passwordEditRequested()
         return true
     }
-    function submitPassword() { root.passwordSubmitted(passwordField.text) }
-    onPageChanged: if (page !== "wifi-password") passwordField.editor.focus = false
-    onVisibleChanged: if (!visible) passwordField.editor.focus = false
-
-    EditorNavigation {
-        id: navigation
-        theme: root.theme
-        controller: root.controller
-        field: passwordField
-        keypad: keyboard
-        onSubmitRequested: root.submitPassword()
-        onCancelRequested: root.backRequested()
-    }
-
     onNetworkCountChanged: {
         if (previousNetworkCount < 0) {
             previousNetworkCount = networkCount
@@ -346,112 +305,6 @@ Rectangle {
                     root.selectionRequested(root.backIndex)
                     root.networkActivated(root.backIndex)
                 }
-            }
-        }
-    }
-
-    Item {
-        id: passwordSurface
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: header.bottom
-        anchors.bottom: parent.bottom
-        visible: root.page === "wifi-password"
-
-        Text {
-            id: selectedNetwork
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: root.theme.outerMargin
-            anchors.rightMargin: root.theme.outerMargin
-            anchors.topMargin: Math.round(10 * root.theme.scale)
-            text: root.wifiBackend.selectedSsid.length > 0
-                  ? root.wifiBackend.selectedSsid + "  ·  " + root.wifiBackend.selectedSecurity
-                  : root.translatedText("wifi.current_network")
-            color: root.theme.ink
-            font.family: root.theme.displayFont
-            font.pixelSize: root.theme.bodySize
-            font.bold: true
-            elide: Text.ElideRight
-        }
-
-        TextEntry {
-            id: passwordField
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: selectedNetwork.bottom
-            anchors.leftMargin: root.theme.outerMargin
-            anchors.rightMargin: root.theme.outerMargin
-            anchors.topMargin: Math.round(9 * root.theme.scale)
-            height: Math.round(64 * root.theme.scale)
-            theme: root.theme
-            translator: root.translator
-            secret: true
-            maximumLength: 64
-            navigationSelected: navigation.focusZone === EditorNavigation.Field
-            revealSelected: navigation.focusZone === EditorNavigation.Reveal
-            placeholder: root.translatedText("keyboard.enter_password")
-            onActivated: navigation.focusKeys()
-            onTouched: navigation.touchField()
-            onNavigationRequested: function(action) { navigation.handleAction(action) }
-            onAccepted: root.submitPassword()
-        }
-
-        Keyboard {
-            id: keyboard
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: Math.round(root.height * root.theme.keyboardHeightRatio)
-            visible: root.keyboardVisible
-            theme: root.theme
-            translator: root.translator
-            submitLabel: root.translatedText("action.connect")
-            target: passwordField.editor
-            onSubmitRequested: root.submitPassword()
-        }
-
-        Text {
-            anchors.left: passwordField.left
-            anchors.right: passwordField.right
-            anchors.top: passwordField.bottom
-            anchors.topMargin: root.theme.compactMargin
-            visible: root.keyboardVisible && root.theme.navigationFocus
-            text: root.translatedText(navigation.focusZone === EditorNavigation.Keys
-                ? "keyboard.navigation_hint" : "keyboard.cursor_hint")
-            color: root.theme.ink
-            font.family: root.theme.bodyFont
-            font.pixelSize: root.theme.hintSize
-            wrapMode: Text.Wrap
-        }
-
-        Column {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - root.theme.outerMargin * 2,
-                            Math.round(440 * root.theme.scale))
-            spacing: root.theme.compactMargin
-            visible: !root.keyboardVisible
-
-            Text {
-                width: parent.width
-                text: root.translatedText("keyboard.closed")
-                color: root.theme.ink
-                font.family: root.theme.bodyFont
-                font.pixelSize: root.theme.bodySize
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-            }
-
-            ActionButtonRow {
-                width: parent.width
-                theme: root.theme
-                leftText: root.translatedText("action.cancel")
-                rightText: root.translatedText("action.connect")
-                leftSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 0
-                rightSelected: navigation.focusZone === EditorNavigation.Actions && navigation.actionIndex === 1
-                onLeftRequested: root.backRequested()
-                onRightRequested: root.submitPassword()
             }
         }
     }
