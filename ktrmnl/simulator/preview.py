@@ -38,6 +38,57 @@ def write_scenario_content(path: Path, size: Tuple[int, int]) -> None:
         raise RuntimeError(f"could not create simulator content fixture: {path}")
 
 
+def prepare_scenario(name, config, size):
+    """Prepare fixtures before content starts and return any initial screen override."""
+    root = config.path.parent
+    if name in {"content", "empty"}:
+        directory = root / f"scenario-{name}"
+        config.update(
+            {
+                "content_source": "local_images",
+                "local_image_dir": str(directory),
+                "local_image_shuffle": False,
+            },
+            persist=False,
+        )
+        if name == "content":
+            write_scenario_content(directory / "exact-viewport.png", size)
+            return None
+        return lambda content: content.setExternalStatus("No local images.", "empty")
+    if name == "offline":
+        config.update({"content_source": "trmnl", "base_url": ""}, persist=False)
+        return lambda content: content.setExternalStatus(
+            "TRMNL server not available.", "offline", detail=""
+        )
+    if name == "loading":
+        config.set("content_source", "trmnl", persist=False)
+        return lambda content: content.setExternalStatus(
+            "TRMNL content request active.", "loading"
+        )
+    if name == "error":
+        config.set("content_source", "trmnl", persist=False)
+        return lambda content: content.setExternalStatus(
+            "Invalid content response.", "error"
+        )
+    if name == "interrupt":
+        config.set("content_source", "interrupt", persist=False)
+        path = root / "scenario-interrupt" / f"underlying-{size[0]}x{size[1]}.png"
+        write_scenario_content(path, size)
+
+        def show_interrupt(content):
+            content._set_image(path, "pixel_exact")
+            content.setExternalStatus("Content updated.", "ready")
+            content.publishInterrupt(
+                "The front door was opened.",
+                title="Home alert",
+                expires_in=300,
+                invert=True,
+            )
+
+        return show_interrupt
+    return None
+
+
 class ScreenshotController(QObject):
     @pyqtSlot()
     def finish(self) -> None:

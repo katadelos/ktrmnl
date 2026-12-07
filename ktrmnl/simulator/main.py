@@ -43,7 +43,7 @@ from ktrmnl.simulator.options import parse_args
 from ktrmnl.simulator.preview import (
     QmlWatcher,
     ScreenshotController,
-    write_scenario_content,
+    prepare_scenario,
 )
 from ktrmnl.simulator.wifi import SimulatorWifiManager
 
@@ -84,30 +84,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "local_image_dir": str(Path.home() / "Pictures" / "ktrmnl"),
         },
     )
-    if args.scenario in {"content", "empty"}:
-        config.update(
-            {
-                "content_source": "local_images",
-                "local_image_dir": str(
-                    config_path.parent
-                    / (
-                        "scenario-content"
-                        if args.scenario == "content"
-                        else "scenario-empty"
-                    )
-                ),
-                "local_image_shuffle": False,
-            },
-            persist=False,
-        )
-    elif args.scenario == "offline":
-        config.update({"content_source": "trmnl", "base_url": ""}, persist=False)
-    elif args.scenario in {"loading", "error"}:
-        config.set("content_source", "trmnl", persist=False)
-    elif args.scenario == "interrupt":
-        config.set("content_source", "interrupt", persist=False)
-    if args.mode:
-        config.set("content_source", args.mode, persist=False)
     if args.rotation is not None:
         config.set("rotation", args.rotation, persist=False)
     native_size = (
@@ -115,6 +91,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     logical_size = display_size_for_rotation(native_size, config.rotation)
 
+    QGuiApplication.setAttribute(Qt.AA_SynthesizeMouseForUnhandledTouchEvents, True)
+    application = QApplication(sys.argv[:1])
+    application.setApplicationName("ktrmnl-sim")
+    application.setOrganizationName("ktrmnl")
+    translator = TranslationManager(config, parent=application)
+    if args.watch or args.headless or args.screenshot:
+        application.setQuitOnLastWindowClosed(False)
+    show_scenario = prepare_scenario(args.scenario, config, logical_size)
+    if args.mode:
+        config.set("content_source", args.mode, persist=False)
     LOGGER.info(
         "starting host runtime config=%s mode=%s size=%sx%s headless=%s screenshot=%s",
         config.path,
@@ -124,24 +110,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         bool(args.headless),
         args.screenshot or "none",
     )
-    QGuiApplication.setAttribute(Qt.AA_SynthesizeMouseForUnhandledTouchEvents, True)
-    application = QApplication(sys.argv[:1])
-    application.setApplicationName("ktrmnl-sim")
-    application.setOrganizationName("ktrmnl")
-    translator = TranslationManager(config, parent=application)
-    if args.watch or args.headless or args.screenshot:
-        application.setQuitOnLastWindowClosed(False)
-    scenario_image_path: Optional[Path] = None
-    if args.scenario == "content":
-        scenario_image_path = Path(config.local_image_dir) / "exact-viewport.png"
-    elif args.scenario == "interrupt":
-        scenario_image_path = (
-            config.path.parent
-            / "scenario-interrupt"
-            / f"underlying-{logical_size[0]}x{logical_size[1]}.png"
-        )
-    if scenario_image_path is not None:
-        write_scenario_content(scenario_image_path, logical_size)
 
     device = SimulatorDevice(
         mac_address=simulator_mac(),
@@ -176,26 +144,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     simulator_controls = SimulatorControls(
         config, device, display, controller, wifi, application
     )
-    if args.scenario == "loading":
-        content.setExternalStatus("TRMNL content request active.", "loading")
-    elif args.scenario == "empty":
-        content.setExternalStatus("No local images.", "empty")
-    elif args.scenario == "offline":
-        content.setExternalStatus("TRMNL server not available.", "offline", detail="")
-    elif args.scenario == "error":
-        content.setExternalStatus("Invalid content response.", "error")
-    elif args.scenario == "interrupt":
-        # A deterministic prior frame makes the screenshot exercise the real
-        # interrupt contract: the popover is transient and the exact TRMNL
-        # content beneath it remains mounted and unchanged.
-        content._set_image(scenario_image_path, "pixel_exact")
-        content.setExternalStatus("Content updated.", "ready")
-        content.publishInterrupt(
-            "The front door was opened.",
-            title="Home alert",
-            expires_in=300,
-            invert=True,
-        )
+    if show_scenario is not None:
+        show_scenario(content)
     input_backend = SimulatorInputBackend(application)
     push_server = PushWebServer(
         config,
