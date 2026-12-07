@@ -23,6 +23,21 @@ class PowerMonitorState(Enum):
     CLOSED = "closed"
 
 
+def _battery_event(payload: bytes) -> tuple[bool, Optional[int]]:
+    fields = dict(
+        field.split("=", 1)
+        for field in payload.decode("ascii", "ignore").split("\0")
+        if "=" in field
+    )
+    if fields.get("SUBSYSTEM") != "power_supply" and "BATTERY" not in fields:
+        return False, None
+    percent = fields.get("BATTERY_PERCENT", fields.get("POWER_SUPPLY_CAPACITY"))
+    try:
+        return True, max(0, min(100, int(percent)))
+    except (TypeError, ValueError):
+        return True, None
+
+
 class DeviceStatus(QObject):
     """Cached reader state and battery alerts, refreshed by kernel events."""
 
@@ -87,22 +102,10 @@ class DeviceStatus(QObject):
             except OSError as error:
                 LOGGER.warning("kernel power event read failed: %s", error)
                 break
-            fields = {}
-            for raw_field in payload.split(b"\0"):
-                key, separator, value = raw_field.partition(b"=")
-                if separator:
-                    fields[key.decode("ascii", "ignore")] = value.decode(
-                        "ascii", "ignore"
-                    )
-            if fields.get("SUBSYSTEM") == "power_supply" or "BATTERY" in fields:
-                relevant = True
-                raw_percent = fields.get(
-                    "BATTERY_PERCENT", fields.get("POWER_SUPPLY_CAPACITY")
-                )
-                try:
-                    latest_percent = max(0, min(100, int(raw_percent)))
-                except (TypeError, ValueError):
-                    pass
+            is_battery, percent = _battery_event(payload)
+            relevant |= is_battery
+            if percent is not None:
+                latest_percent = percent
         if not relevant:
             return
         if latest_percent is not None:
