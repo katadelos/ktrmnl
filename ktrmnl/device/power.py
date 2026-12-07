@@ -221,8 +221,6 @@ class StockPower(QObject):
             time.monotonic() + (35 if manual else self._BLOCKER_WAIT_SECONDS),
         )
         self._transition(PowerState.DRAINING)
-        if not self.content.busy:
-            self.wifi.pause_polling()
         if manual:
             self.controller.setPowerStatus(
                 "Waiting for the current update before sleeping."
@@ -237,21 +235,23 @@ class StockPower(QObject):
         if attempt.cancel.is_set() or (not attempt.manual and not self._eligible()):
             self._complete(attempt, {}, None)
             return
-        if self.content.busy:
+        blocker = self._network_blocker()
+        if blocker:
             if time.monotonic() >= attempt.drain_deadline:
-                self._complete(
-                    attempt,
-                    {},
-                    RuntimeError("The content update is still in progress."),
-                )
+                self._complete(attempt, {}, RuntimeError(blocker))
             return
+        self._drain.stop()
+        self._prepare_suspend(attempt)
+
+    def _network_blocker(self):
+        if self.content.busy:
+            return "The content update is still in progress."
         self.wifi.pause_polling()
         if self.wifi.operation_busy:
-            if time.monotonic() >= attempt.drain_deadline:
-                self._complete(
-                    attempt, {}, RuntimeError("Wi-Fi is still processing a request.")
-                )
-            return
+            return "Wi-Fi is still processing a request."
+        return None
+
+    def _prepare_suspend(self, attempt):
         attempt.paused_at = time.monotonic()
         attempt.refresh = self.content.pause_refresh()
         if not attempt.manual and (
