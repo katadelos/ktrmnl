@@ -149,7 +149,7 @@ FocusScope {
         if (choosingForOnboarding) {
             showScreen(AppView.Welcome)
         } else {
-            openMenu("system")
+            backFromMenu()
         }
     }
 
@@ -169,7 +169,7 @@ FocusScope {
         } else if (action === "select") {
             chooseLanguage(String(translator.languages[languageIndex].code))
         } else if ((action === "back" || action === "menu") && !onboardingActive) {
-            openMenu("system")
+            backFromMenu()
         }
         return true
     }
@@ -262,6 +262,18 @@ FocusScope {
             Qt.callLater(function() { wifiPage.focusPassword() })
     }
 
+    readonly property var menuParents: ({
+        "language": "system", "status": "wifi-settings", "wifi": "wifi-settings",
+        "wifi-password": "wifi", "wifi-connect": "wifi"
+    })
+
+    function backFromMenu() {
+        if (identifierVisible) openMenu("system")
+        else if (menuPage === "root") closeMenu()
+        else if (menuPage === "start") controller.requestExit()
+        else openMenu(menuParents[menuPage] || "root")
+    }
+
     function closeMenu() { showScreen(AppView.Content) }
     function closeEditor() {
         if (screen === AppView.SetupApiKey) openSetupField(AppView.SetupServerUrl)
@@ -349,7 +361,7 @@ FocusScope {
         } else if (index === networkCount) {
             wifiBackend.scan()
         } else {
-            openMenu("wifi-settings")
+            backFromMenu()
         }
     }
 
@@ -385,14 +397,7 @@ FocusScope {
         else if (itemId === "clear-config") showClearConfigConfirmation()
         else if (itemId === "exit") controller.requestExit()
         else if (itemId.indexOf("setting-") === 0) openSetting(itemId)
-        else if (itemId === "back") {
-            if (menuPage === "start") controller.requestExit()
-            else if (menuPage === "root") closeMenu()
-            else if (menuPage === "wifi-password" || menuPage === "wifi-connect") openMenu("wifi")
-            else if (menuPage === "wifi") openMenu("wifi-settings")
-            else if (menuPage === "language") openMenu("system")
-            else openMenu("root")
-        }
+        else if (itemId === "back") backFromMenu()
     }
 
     function menuItemSelectable(index) {
@@ -461,7 +466,7 @@ FocusScope {
         if (identifierVisible) {
             if (action === "select" || action === "right" || action === "back"
                     || action === "left" || action === "menu")
-                openMenu("system")
+                backFromMenu()
             return
         }
         if (appOverlay.length > 0) {
@@ -499,7 +504,7 @@ FocusScope {
 
         if (menuPage === "status") {
             if (action === "up" || action === "down") statusPage.scroll(action === "up" ? -1 : 1)
-            else if (action === "select" || action === "right" || action === "back" || action === "left" || action === "menu") openMenu("wifi-settings")
+            else if (action === "select" || action === "right" || action === "back" || action === "left" || action === "menu") backFromMenu()
             return
         }
 
@@ -521,8 +526,8 @@ FocusScope {
                     && String(controller.menuItems[menuIndex].kind || "") === "choice")
                 cycleChoice(String(controller.menuItems[menuIndex].id), -1)
             else
-                activate("back")
-        } else if (action === "back" || action === "menu") activate("back")
+                backFromMenu()
+        } else if (action === "back" || action === "menu") backFromMenu()
         else if (action === "home") closeMenu()
     }
 
@@ -601,7 +606,7 @@ FocusScope {
         onSelectionRequested: function(index) { root.languageIndex = index }
         onLanguageRequested: function(language) { root.chooseLanguage(language) }
         onBackRequested: {
-            if (!root.onboardingActive) root.openMenu("system")
+            if (!root.onboardingActive) root.backFromMenu()
         }
     }
 
@@ -646,7 +651,7 @@ FocusScope {
             : root.controller.friendlyId
         caption: root.screen === AppView.WifiMac
             ? root.translatedText("system.wifi_mac") : root.controller.deviceName
-        onBackRequested: root.openMenu("system")
+        onBackRequested: root.backFromMenu()
     }
 
     ContentView {
@@ -705,7 +710,7 @@ FocusScope {
         onSelectionRequested: function(index) { root.menuIndex = index }
         onActivated: function(itemId) { root.activate(itemId) }
         onChoiceRequested: function(itemId, value) { root.applyChoice(itemId, value) }
-        onBackRequested: root.activate("back")
+        onBackRequested: root.backFromMenu()
     }
 
     KeyboardLayer {
@@ -734,7 +739,7 @@ FocusScope {
             {"label": root.translatedText("status.battery"), "value": root.controller.batteryText},
             {"label": root.translatedText("sleep.title"), "value": root.controller.powerStatus}
         ]
-        onBackRequested: root.openMenu("wifi-settings")
+        onBackRequested: root.backFromMenu()
     }
 
     WifiPage {
@@ -749,10 +754,7 @@ FocusScope {
         selectedIndex: root.menuIndex
         onSelectionRequested: function(index) { root.menuIndex = index }
         onNetworkActivated: function(index) { root.selectWifiIndex(index) }
-        onBackRequested: {
-            if (root.menuPage === "wifi-password" || root.menuPage === "wifi-connect") root.openMenu("wifi")
-            else root.openMenu("wifi-settings")
-        }
+        onBackRequested: root.backFromMenu()
         onPasswordSubmitted: function(password) { root.submitPassword(password) }
         onPasswordEditRequested: {
             wifiPage.clearPassword()
