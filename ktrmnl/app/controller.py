@@ -160,7 +160,7 @@ class KtrmnlController(QObject):
             address = self.hal.mac_address()
         except OSError:
             return ""
-        return address if address and address != "00:00:00:00:00:00" else ""
+        return address.upper() if address and address != "00:00:00:00:00:00" else ""
 
     @pyqtProperty(str, notify=configStateChanged)
     def friendlyId(self) -> str:

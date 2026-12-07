@@ -396,7 +396,7 @@ def display_headers(config, device, wifi, mac: str) -> Dict[str, str]:
         "png-width": str(width),
         "png-height": str(height),
         "rssi": str(rssi),
-        "ID": mac,
+        "ID": mac.upper() if config.hosted_trmnl else mac,
         "User-Agent": "ktrmnl/" + __version__,
     }
     if config.hosted_trmnl:

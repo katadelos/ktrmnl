@@ -88,7 +88,7 @@ class _Device:
         }
 
     def mac_address(self):
-        return "00:11:22:33:44:55"
+        return "02:ab:cd:12:34:ef"
 
     def device(self):
         return {"model": "Test reader"}
@@ -784,6 +784,7 @@ class PushStateTests(unittest.TestCase):
             self.addCleanup(content.close)
             content.start()
             generation, (_, headers, _) = network.requests[-1]
+            self.assertEqual(headers["ID"], "02:AB:CD:12:34:EF")
             self.assertNotIn("Special-Function", headers)
             dashboard = root / "dashboard.png"
             dashboard.write_bytes(PNG_1X1)
