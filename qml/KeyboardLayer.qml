@@ -3,6 +3,7 @@ import QtQuick 2.15
 Item {
     id: root
     objectName: "settingsKeyboardLayer"
+    property Item modalKeyTarget
     property var theme
     property var translator
     property var controller
@@ -71,6 +72,7 @@ Item {
     }
 
     TextEntry {
+        modalKeyTarget: root.modalKeyTarget
         id: editorField
         anchors.left: parent.left
         anchors.right: parent.right

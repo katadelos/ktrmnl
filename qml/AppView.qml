@@ -715,6 +715,7 @@ FocusScope {
 
     KeyboardLayer {
         id: keyboardLayer
+        modalKeyTarget: root.lowBatteryWarningActive ? batteryWarning : null
         anchors.fill: parent
         visible: root.settingEditing
         z: 40
@@ -744,6 +745,7 @@ FocusScope {
 
     WifiPage {
         id: wifiPage
+        modalKeyTarget: root.lowBatteryWarningActive ? batteryWarning : null
         anchors.fill: parent
         visible: root.menuOpen && (root.menuPage === "wifi" || root.menuPage === "wifi-password" || root.menuPage === "wifi-connect")
         theme: theme
@@ -776,7 +778,9 @@ FocusScope {
     }
 
     InterruptOverlay {
+        id: batteryWarning
         objectName: "lowBatteryOverlay"
+        Keys.onPressed: function(event) { event.accepted = root.controller.handleInput("key") }
         anchors.fill: parent
         visible: root.lowBatteryWarningActive
 

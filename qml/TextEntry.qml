@@ -2,6 +2,7 @@ import QtQuick 2.15
 
 Rectangle {
     id: root
+    property Item modalKeyTarget
     property var theme
     property var translator
     property alias editor: input
@@ -58,6 +59,7 @@ Rectangle {
             | (root.numeric ? Qt.ImhDigitsOnly : 0)
         onActiveFocusChanged: if (activeFocus) root.activated()
         onAccepted: root.accepted()
+        Keys.forwardTo: root.modalKeyTarget ? [root.modalKeyTarget] : []
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) {
             if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier

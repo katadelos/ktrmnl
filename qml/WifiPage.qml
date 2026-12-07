@@ -3,6 +3,7 @@ import QtQuick 2.15
 Rectangle {
     id: root
     objectName: "wifiPage"
+    property Item modalKeyTarget
     property var theme
     property var translator
     property var controller
@@ -379,6 +380,7 @@ Rectangle {
         }
 
         TextEntry {
+        modalKeyTarget: root.modalKeyTarget
             id: passwordField
             anchors.left: parent.left
             anchors.right: parent.right
