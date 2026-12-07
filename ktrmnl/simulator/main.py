@@ -81,7 +81,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     config = KtrmnlConfig(
         config_path,
         defaults={
-            "base_url": "",
             "local_image_dir": str(Path.home() / "Pictures" / "ktrmnl"),
         },
     )

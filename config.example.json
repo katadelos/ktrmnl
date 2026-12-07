@@ -3,7 +3,7 @@
   "api_key": "",
   "friendly_id": "",
   "device_name": "ktrmnl",
-  "base_url": "",
+  "base_url": "https://trmnl.com",
   "content_source": "trmnl",
   "wifi_essid": "",
   "first_time_setup_complete": false,

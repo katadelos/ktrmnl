@@ -8,7 +8,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
-from ktrmnl.config.defaults import DEFAULTS, UI_PROFILE_DEFAULTS
+from ktrmnl.config.defaults import DEFAULTS, TRMNL_URL, UI_PROFILE_DEFAULTS
 from ktrmnl.config.validation import (
     profile_key,
     validate_mode,
@@ -236,6 +236,10 @@ class KtrmnlConfig:
     @property
     def base_url(self) -> str:
         return str(self.get("base_url", DEFAULTS["base_url"]) or "").rstrip("/")
+
+    @property
+    def hosted_trmnl(self) -> bool:
+        return self.base_url == TRMNL_URL
 
     @property
     def content_source(self) -> str:

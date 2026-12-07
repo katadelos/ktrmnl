@@ -5,7 +5,7 @@ import hashlib
 import logging
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Dict, Mapping, Optional, Union
@@ -83,6 +83,7 @@ class DisplayMetadata:
 @dataclass(frozen=True)
 class SetupIdentity:
     friendly_id: str
+    api_key: str = field(repr=False)
 
 
 DisplayFetchOutcome = Union[DisplayFetchResult, DisplayFetchFailure]
@@ -141,15 +142,20 @@ class RequestsWorker(QObject):
         headers: Mapping[str, str],
         setup_url: str = "",
     ) -> None:
+        self._submit(
+            generation, self._fetch_display, display_url, dict(headers), setup_url
+        )
+
+    def provision(
+        self, generation: int, setup_url: str, headers: Mapping[str, str]
+    ) -> None:
+        self._submit(generation, self._fetch_setup_identity, setup_url, dict(headers))
+
+    def _submit(self, generation, operation, *args) -> None:
         with self._lock:
             if self._state is not WorkerState.OPEN:
                 return
-            future = self._executor.submit(
-                self._fetch_display,
-                display_url,
-                dict(headers),
-                str(setup_url or ""),
-            )
+            future = self._executor.submit(operation, *args)
         future.add_done_callback(
             lambda completed: self._finished(generation, completed)
         )
@@ -230,7 +236,7 @@ class RequestsWorker(QObject):
                 return DisplayFetchFailure("error", "request was cancelled")
         identity_headers = {
             key: headers[key]
-            for key in ("ID", "User-Agent")
+            for key in ("ID", "Model", "User-Agent")
             if key in headers and headers[key]
         }
         try:
@@ -264,6 +270,11 @@ class RequestsWorker(QObject):
             return DisplayFetchFailure(
                 "error", "TRMNL setup response must be a JSON object"
             )
+        status = payload.get("status")
+        if status == 404:
+            return DisplayFetchFailure("pairing", "Wi-Fi MAC address is not registered")
+        if status not in (None, 200):
+            return DisplayFetchFailure("error", "TRMNL declined the setup request")
         try:
             friendly_id = validate_friendly_id(payload.get("friendly_id"))
         except ValueError as error:
@@ -272,7 +283,10 @@ class RequestsWorker(QObject):
             return DisplayFetchFailure(
                 "error", "TRMNL setup response has no valid friendly_id"
             )
-        return SetupIdentity(friendly_id=friendly_id)
+        api_key = payload.get("api_key")
+        return SetupIdentity(
+            friendly_id, api_key.strip() if isinstance(api_key, str) else ""
+        )
 
     def _fetch_metadata(
         self,
@@ -402,6 +416,12 @@ def display_headers(config, device, wifi, mac: str) -> Dict[str, str]:
         "ID": mac,
         "User-Agent": "ktrmnl/" + __version__,
     }
+    if config.hosted_trmnl:
+        headers.update(
+            {"Model": "byod_custom", "Width": str(width), "Height": str(height)}
+        )
+        if battery_percent is not None:
+            headers["Percent-Charged"] = str(battery_percent)
     if battery_percent is not None:
         headers["battery-percent"] = str(battery_percent)
     return headers

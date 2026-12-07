@@ -11,6 +11,7 @@ class ContentMode(str, Enum):
     HTTP_PUSH = "http_push"
 
 
+TRMNL_URL = "https://trmnl.com"
 CONTENT_MODES = tuple(mode.value for mode in ContentMode)
 QT_BACKENDS = ("auto", "x11", "framebuffer")
 SUPPORTED_LANGUAGES = (
@@ -51,7 +52,7 @@ DEFAULTS: Dict[str, Any] = {
     "api_key": "",
     "friendly_id": "",
     "device_name": "ktrmnl",
-    "base_url": "",
+    "base_url": TRMNL_URL,
     "content_source": "trmnl",
     "wifi_essid": "",
     "first_time_setup_complete": False,

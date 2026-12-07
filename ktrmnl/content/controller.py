@@ -17,6 +17,7 @@ from ktrmnl.content.http import (
     DisplayFetchFailure,
     DisplayFetchResult,
     RequestsWorker,
+    SetupIdentity,
     display_headers,
 )
 from ktrmnl.content.images import (
@@ -36,6 +37,8 @@ class PresentationState(str, Enum):
     EMPTY = "empty"
     LOADING = "loading"
     OFFLINE = "offline"
+    PAIRING = "pairing"
+    WRONG_DEVICE = "wrong_device"
     ERROR = "error"
     READY = "ready"
 
@@ -281,7 +284,7 @@ class ContentController(QObject):
         self.refresh()
 
     @pyqtSlot()
-    def reloadConfig(self) -> None:
+    def reloadConfig(self, *, clear_image: bool = False) -> None:
         if self._state is ContentState.CLOSED:
             return
         requested = ContentMode(self.config.content_source)
@@ -291,7 +294,7 @@ class ContentController(QObject):
         self._mode = requested
         if requested != previous:
             self.modeChanged.emit()
-        if not {previous, requested}.issubset(
+        if clear_image or not {previous, requested}.issubset(
             {ContentMode.TRMNL, ContentMode.INTERRUPT}
         ):
             self._clear_image()
@@ -309,6 +312,27 @@ class ContentController(QObject):
             return False
         self.friendlyIdChanged.emit()
         return True
+
+    def _accept_setup_identity(
+        self, identity: SetupIdentity
+    ) -> Optional[DisplayFetchFailure]:
+        if identity.friendly_id.casefold() != self.config.friendly_id.casefold():
+            return DisplayFetchFailure(
+                "wrong_device",
+                "This MAC address is linked to a different TRMNL device.",
+            )
+        if not identity.api_key:
+            return DisplayFetchFailure(
+                "error", "TRMNL setup returned no device API key"
+            )
+        try:
+            self.config.update(
+                {"friendly_id": identity.friendly_id, "api_key": identity.api_key}
+            )
+        except (OSError, ValueError):
+            return DisplayFetchFailure("error", "TRMNL credentials could not be saved")
+        self.friendlyIdChanged.emit()
+        return None
 
     def _stop_current_mode(self) -> None:
         self._generation += 1
@@ -380,6 +404,12 @@ class ContentController(QObject):
     def _trmnl_configuration_error(self) -> str:
         if not self.config.base_url:
             return "TRMNL server not configured"
+        if self.config.hosted_trmnl and not self.config.api_key:
+            return (
+                ""
+                if self.config.friendly_id
+                else "Enter your TRMNL device ID in Content settings"
+            )
         if not self.config.api_key.strip():
             return "TRMNL API token not configured"
         return ""
@@ -442,17 +472,39 @@ class ContentController(QObject):
     def _submit_network_request(self, mac: str) -> None:
         base = self.config.base_url.rstrip("/") + "/"
         self._transition(ContentState.FETCHING)
+        headers = display_headers(self.config, self.device, self.wifi, mac)
+        if self.config.hosted_trmnl and not self.config.api_key:
+            self._set_status("Checking TRMNL device registration.")
+            self._network.provision(
+                self._generation, urljoin(base, "api/setup"), headers
+            )
+            return
         self._set_status("TRMNL content request active.")
         self._network.fetch_display(
             self._generation,
             urljoin(base, "api/display"),
-            display_headers(self.config, self.device, self.wifi, mac),
+            headers,
             "" if self.config.friendly_id else urljoin(base, "api/setup"),
         )
 
     @pyqtSlot(int, object)
     def _network_result(self, generation: int, outcome: object) -> None:
         if self._state is not ContentState.FETCHING or generation != self._generation:
+            return
+        if isinstance(outcome, SetupIdentity):
+            error = self._accept_setup_identity(outcome)
+            if error is None:
+                self._transition(ContentState.IDLE)
+                self.refresh()
+                return
+            outcome = error
+        if isinstance(outcome, DisplayFetchFailure) and outcome.presentation_state in {
+            PresentationState.PAIRING,
+            PresentationState.WRONG_DEVICE,
+        }:
+            self._set_status(outcome.detail)
+            self._set_presentation_state(outcome.presentation_state)
+            self._transition(ContentState.IDLE)
             return
         if isinstance(outcome, DisplayFetchFailure):
             LOGGER.warning(
