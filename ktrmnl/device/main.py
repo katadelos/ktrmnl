@@ -26,7 +26,6 @@ from ktrmnl.device.display import StockDisplayBackend
 from ktrmnl.device.hal import EreaderClient
 from ktrmnl.device.input import InputBridge
 from ktrmnl.device.power import StockPower
-from ktrmnl.device.session import DisplaySession
 from ktrmnl.i18n import TranslationManager
 from ktrmnl.log import configure as configure_logging
 from ktrmnl.network.firewall import PushFirewall
@@ -54,13 +53,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     configure_logging(runtime="device")
     faulthandler.enable()
-    session_directory = os.environ.get("K2_SESSION_DIR")
-    if not session_directory:
-        LOGGER.error("Launch ktrmnl through its installed launcher")
-        return 2
-    if os.environ.get("K2_RETAIN_DISPLAY") != "1":
-        LOGGER.error("The display supervisor must retain application content")
-        return 2
     config = KtrmnlConfig(
         args.config,
         defaults={
@@ -71,23 +63,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         config.set("content_source", args.mode, persist=False)
     if args.rotation is not None:
         config.set("rotation", args.rotation, persist=False)
-    os.environ["QT_QUICK_BACKEND"] = "software"
     QGuiApplication.setAttribute(Qt.AA_SynthesizeMouseForUnhandledTouchEvents, True)
-    qt_args = ["ktrmnl"]
-    if os.environ.get("QT_QPA_PLATFORM") == "xcb":
-        from k2.adapters.kindle_x11 import grayscale_visual
-
-        qt_args += ["-visual", grayscale_visual()]
-    application = QApplication(qt_args)
+    application = QApplication(["ktrmnl"])
+    session = application.property("readerSession")
+    if session is None:
+        LOGGER.error("Launch ktrmnl through reader-session")
+        return 2
     application.setApplicationName("ktrmnl")
-    application.setOrganizationName("k2")
+    application.setOrganizationName("ktrmnl")
     if application.primaryScreen() is None:
         LOGGER.error("Qt could not open the e-reader display")
         return 2
     screen = application.primaryScreen().size()
     translator = TranslationManager(config, parent=application)
     try:
-        device = EreaderClient()
+        device = EreaderClient(args.family)
     except (OSError, RuntimeError) as error:
         LOGGER.error("e-reader HAL initialization failed: %s", error)
         return 2
@@ -167,15 +157,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     window.menuOpenChanged.connect(sync_input_polling)
     sync_input_polling()
+    session.foregroundChanged.connect(input_backend.set_active)
+    input_backend.set_active(session.property("foreground"))
     power = StockPower(
-        config, device, wifi, content, controller, display, window, application
+        config, device, wifi, content, controller, display, window, session, application
     )
     application.aboutToQuit.disconnect(runtime.close)
-    session = DisplaySession(runtime, power, window, input_backend, session_directory)
-    application.aboutToQuit.connect(session.close)
-    if not session.sync():
-        session.close()
-        return 1
+    application.aboutToQuit.connect(power.close)
+    application.aboutToQuit.connect(runtime.close)
     result = int(application.exec_())
     LOGGER.info("event loop exited status=%s", result)
     return result

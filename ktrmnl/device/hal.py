@@ -17,10 +17,9 @@ class FrontlightState(Enum):
 class EreaderClient:
     """Application snapshots backed by the stock-firmware e-reader HAL."""
 
-    def __init__(self):
-        from k2.adapters.hardware import open_device
-
-        self._device = open_device()
+    def __init__(self, family):
+        self.family = family
+        self._device = self.new_device()
         self._info = self._device.get_info()
         self._identity = self._device.get_identity()
         self._original_frontlight = None
@@ -29,9 +28,27 @@ class EreaderClient:
 
     def new_device(self):
         """A separate handle for serialized background Wi-Fi operations."""
-        from k2.adapters.hardware import open_device
+        from ereader_hal import Capability, Device
 
-        return open_device()
+        device = Device()
+        try:
+            if self.family == "kobo":
+                from ktrmnl.device import nickel
+
+                light = device.get_capability(Capability.BRIGHTNESS)
+                if (
+                    light.supported
+                    and not light.available
+                    and light.error
+                    in {errno.ENOENT, errno.ENODEV, errno.ENOSYS, errno.EOPNOTSUPP}
+                ):
+                    device.set_brightness_provider(
+                        nickel.read_brightness, nickel.write_brightness
+                    )
+            return device
+        except BaseException:
+            device.close()
+            raise
 
     def device(self) -> Dict[str, object]:
         from ereader_hal import Capability

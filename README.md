@@ -37,10 +37,10 @@ Local images and HTTP push do not need a TRMNL server or API token.
 You need a supported Kindle or Kobo running its stock firmware with the e-reader
 SDK and opkg installed. Kindle devices must be jailbroken.
 
-1. Install the `ktrmnl` package. The easiest way is through k2; you can also
-   install it directly with `opkg install ktrmnl`.
-2. Open **ktrmnl** from k2's Device page or cog menu. On Kobo, you can also
-   launch it from NickelMenu.
+1. Install the package with `opkg install ktrmnl` or through k2.
+2. On Kindle, open the **ktrmnl** scriptlet from the library. On Kobo,
+   use **ktrmnl** in NickelMenu. If you use k2, you can also open ktrmnl
+   from its Device page or cog menu.
 3. Choose your language and complete the introduction.
 4. For network content, open **Network → Select Wi-Fi network** and connect.
    You can reuse a saved network or enter a password on the reader.

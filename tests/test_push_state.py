@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PyQt5.QtCore import (
     QCoreApplication,
@@ -164,20 +164,21 @@ class _Display:
         self.refresh_waits += 1
 
 
-class _Window(QObject):
-    activeChanged = pyqtSignal()
-    visibleChanged = pyqtSignal()
+class _Session(QObject):
+    foregroundChanged = pyqtSignal(bool)
 
+    def __init__(self):
+        super().__init__()
+        self.setProperty("foreground", True)
+        self.prepareSleep = Mock(return_value=True)
+        self.finishSleep = Mock()
+
+
+class _Window(QObject):
     def __init__(self, controller):
         super().__init__()
         self.controller = controller
         self.opened_menus = []
-
-    def isVisible(self):
-        return True
-
-    def isActive(self):
-        return True
 
     @pyqtSlot("QVariant")
     def openMenu(self, page):
@@ -198,7 +199,7 @@ class PushStateTests(unittest.TestCase):
                 patch.dict(
                     os.environ,
                     {
-                        "KTRMNL_X11_AVAILABLE": "1" if available else "0",
+                        "READER_SESSION_X11_AVAILABLE": "1" if available else "0",
                         "QT_QPA_PLATFORM": "xcb",
                     },
                 ),
@@ -318,7 +319,9 @@ class PushStateTests(unittest.TestCase):
         if mode != "trmnl":
             content.setMode(mode)
         window = _Window(controller)
-        power = StockPower(config, device, wifi, content, controller, display, window)
+        power = StockPower(
+            config, device, wifi, content, controller, display, window, _Session()
+        )
         self.addCleanup(power.close)
         if suspended:
             power._attempt = SleepAttempt(
@@ -363,6 +366,33 @@ class PushStateTests(unittest.TestCase):
         self.assertEqual(content.state, ContentState.SCHEDULED)
         self.assertEqual(wifi.poll_resumes, [False])
 
+    def test_background_session_cancels_a_pending_sleep(self):
+        power, content, _controller, wifi, _network, _window = self._ready_power(
+            suspended=False
+        )
+        wifi.operation_busy = True
+        power._automatic_suspend()
+        self.assertEqual(power.state, PowerState.DRAINING)
+        power.session.setProperty("foreground", False)
+        power.session.foregroundChanged.emit(False)
+        self.assertEqual(power.state, PowerState.IDLE)
+        self.assertEqual(content.state, ContentState.SCHEDULED)
+        power.session.prepareSleep.assert_not_called()
+
+    def test_refused_sleep_handoff_restores_refresh_without_entering_hal(self):
+        power, content, _controller, wifi, _network, _window = self._ready_power(
+            suspended=False
+        )
+        power.session.prepareSleep.return_value = False
+        with patch.object(power._executor, "submit") as submit:
+            power._automatic_suspend()
+        submit.assert_not_called()
+        self.assertEqual(power.state, PowerState.COOLDOWN)
+        self.assertEqual(content.state, ContentState.SCHEDULED)
+        self.assertEqual(wifi.poll_resumes, [False])
+        power.session.prepareSleep.assert_called_once_with()
+        power.session.finishSleep.assert_not_called()
+
     def test_modal_policy_blocks_sleep_and_closed_controller_stays_closed(self):
         power, _content, controller, _wifi, _network, _window = self._ready_power(
             suspended=False
@@ -397,8 +427,6 @@ class PushStateTests(unittest.TestCase):
         power, content, _controller, _wifi, network, _window = self._ready_power(
             suspended=False
         )
-        activity = []
-        power.activityChanged.connect(lambda: activity.append(power.suspending))
         with (
             patch.object(
                 power.hal,
@@ -428,7 +456,8 @@ class PushStateTests(unittest.TestCase):
             loop.exec_()
             content.busyChanged.disconnect(loop.quit)
             self.assertEqual(suspend.call_count, 1)
-        self.assertEqual(activity, [True, False])
+        power.session.prepareSleep.assert_called_once_with()
+        power.session.finishSleep.assert_called_once_with()
         self.assertEqual(power.state, PowerState.IDLE)
         self.assertEqual(content.state, ContentState.WAITING_NETWORK)
         self.assertEqual(len(network.requests), 1)

@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
-ktrmnl = "ktrmnl.device.main:main"
+ktrmnl = "ktrmnl.launch:main"
 ktrmnl-sim = "ktrmnl.simulator.main:main"
 
 [build-system]

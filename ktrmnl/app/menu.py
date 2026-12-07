@@ -131,7 +131,9 @@ class SettingsMenu:
         self._menu_path = Path(path)
         self._menu_page = "root"
         self._show_exit_item = show_exit_item
-        self.qt_backend_available = os.environ.get("KTRMNL_X11_AVAILABLE") == "1"
+        self.qt_backend_available = (
+            os.environ.get("READER_SESSION_X11_AVAILABLE") == "1"
+        )
         self._initial_qt_backend = (
             "x11"
             if self.qt_backend_available

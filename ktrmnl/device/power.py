@@ -39,18 +39,27 @@ class SleepAttempt:
 
 
 class StockPower(QObject):
-    activityChanged = pyqtSignal()
     _finished = pyqtSignal(object, object, object)
     _GRACE_MS = 5000
     _BLOCKER_WAIT_SECONDS = 5.0
 
     def __init__(
-        self, config, hal, wifi, content, controller, display, window, parent=None
+        self,
+        config,
+        hal,
+        wifi,
+        content,
+        controller,
+        display,
+        window,
+        session,
+        parent=None,
     ):
         super().__init__(parent)
         self.config, self.hal, self.wifi = config, hal, wifi
         self.content, self.controller = content, controller
         self.display, self.window = display, window
+        self.session = session
         self._state = PowerState.IDLE
         self._attempt: Optional[SleepAttempt] = None
         self._retry_after = 0.0
@@ -82,8 +91,7 @@ class StockPower(QObject):
             content.refreshRateChanged,
         ):
             signal.connect(self._content_changed)
-        window.activeChanged.connect(self.reconsider)
-        window.visibleChanged.connect(self.reconsider)
+        session.foregroundChanged.connect(self.reconsider)
         self.reconsider()
 
     @property
@@ -92,7 +100,6 @@ class StockPower(QObject):
 
     @property
     def suspending(self):
-        """Release the supervisor's awake lease only while native suspend runs."""
         return self._state is PowerState.SUSPENDING
 
     def _transition(self, state):
@@ -100,7 +107,6 @@ class StockPower(QObject):
             return
         if self._state is PowerState.CLOSED:
             raise RuntimeError("Power coordinator is closed")
-        was_suspending = self.suspending
         self._settle.stop()
         self._drain.stop()
         self._retry.stop()
@@ -113,14 +119,11 @@ class StockPower(QObject):
             )
         elif state is PowerState.DRAINING:
             self._drain.start()
-        if was_suspending != self.suspending:
-            self.activityChanged.emit()
 
     def _eligible(self):
         return (
             bool(self.config.get("sleep_between_refreshes", True))
-            and self.window.isVisible()
-            and self.window.isActive()
+            and self.session.property("foreground")
             and self.controller.sleepReady
             and self.content.mode in {"trmnl", "local_images"}
             and self.content.hasContent
@@ -142,8 +145,7 @@ class StockPower(QObject):
             if (
                 (not self._attempt.manual and not eligible)
                 or invalid_deadline
-                or not self.window.isActive()
-                or not self.window.isVisible()
+                or not self.session.property("foreground")
             ):
                 self._cancel_attempt()
             return
@@ -188,7 +190,7 @@ class StockPower(QObject):
         if self._state in {PowerState.DRAINING, PowerState.SUSPENDING}:
             self._cancel_attempt()
             return
-        if self.window.isVisible() and self.window.isActive():
+        if self.session.property("foreground"):
             self._begin(True)
 
     def _begin(self, manual):
@@ -253,6 +255,9 @@ class StockPower(QObject):
             self._complete(attempt, {}, None)
             return
         self.controller.setPowerStatus("Preparing to sleep.")
+        if not self.session.prepareSleep():
+            self._complete(attempt, {}, RuntimeError("The display session is busy."))
+            return
         self._transition(PowerState.SUSPENDING)
         self._executor.submit(self._suspend, attempt)
 
@@ -321,6 +326,8 @@ class StockPower(QObject):
         }:
             return
         # Signals emitted while restoring services must not start another sleep.
+        if self.suspending:
+            self.session.finishSleep()
         self._transition(PowerState.RESUMING)
         self.controller.restoreFrontlight()
         slept_ms = int(result.get("slept_ms", 0))

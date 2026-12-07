@@ -188,7 +188,7 @@ def active_sdk_apps():
     for proc in Path("/proc").glob("[0-9]*"):
         try:
             argv = (proc / "cmdline").read_bytes().split(b"\0")
-            if any(a in (b"ktrmnl.device", b"k2.adapters.session", b"k2.app") for a in argv):
+            if any(a in (b"ktrmnl.device", b"ktrmnl.launch", b"k2.adapters.session", b"k2.app") for a in argv):
                 found.append(int(proc.name))
         except OSError:
             pass
