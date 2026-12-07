@@ -39,7 +39,7 @@ class ContentPresentation(QObject):
         self._controller = controller
         self._temporary = tempfile.TemporaryDirectory(prefix="ktrmnl-display-")
         self._cache_dir = Path(self._temporary.name)
-        self._inverted_key = None
+        self._image_source = self._resolve_image_source()
         self._preview_revision = 0
         source.imageSourceChanged.connect(self._refresh_image)
         source.imagePresentationChanged.connect(self.imagePresentationChanged)
@@ -53,11 +53,12 @@ class ContentPresentation(QObject):
         controller.darkModeChanged.connect(self._refresh_image)
 
     def _refresh_image(self) -> None:
+        self._image_source = self._resolve_image_source()
         self._preview_revision += 1
         self.imageSourceChanged.emit()
         self.imageRevisionChanged.emit()
 
-    def _inverted_source(self) -> str:
+    def _resolve_image_source(self) -> str:
         source = self._source.imageSource
         if not source or not self._controller.darkMode:
             return source
@@ -65,27 +66,23 @@ class ContentPresentation(QObject):
         if not url.isLocalFile():
             return source
         source_path = Path(url.toLocalFile())
-        key = (source, self._source.imageRevision)
+        image = QImage(str(source_path))
+        if image.isNull():
+            return source
+        image.invertPixels(QImage.InvertRgb)
         destination = self._cache_dir / "inverted.png"
-        if key != self._inverted_key:
-            image = QImage(str(source_path))
-            if image.isNull():
-                return source
-            image.invertPixels(QImage.InvertRgb)
-            try:
-                self._cache_dir.mkdir(parents=True, exist_ok=True)
-                temporary = destination.with_suffix(".tmp.png")
-                if not image.save(str(temporary), "PNG"):
-                    return source
-                temporary.replace(destination)
-                self._inverted_key = key
-            except OSError:
-                return source
+        temporary = destination.with_suffix(".tmp.png")
+        if not image.save(str(temporary), "PNG"):
+            return source
+        try:
+            temporary.replace(destination)
+        except OSError:
+            return source
         return QUrl.fromLocalFile(str(destination.resolve())).toString()
 
     @pyqtProperty(str, notify=imageSourceChanged)
     def imageSource(self) -> str:
-        return self._inverted_source()
+        return self._image_source
 
     @pyqtProperty(bool, notify=imageSourceChanged)
     def showingIdentify(self) -> bool:
