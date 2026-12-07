@@ -3,17 +3,11 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass
-from enum import Enum
 from typing import Optional
 
 from PyQt5.QtCore import QObject, QTimer, pyqtSignal
 
 from ktrmnl.content.inbox import InterruptMessage
-
-
-class InterruptState(Enum):
-    HIDDEN = "hidden"
-    VISIBLE = "visible"
 
 
 @dataclass(frozen=True)
@@ -31,7 +25,6 @@ class InterruptOverlay(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._interrupt_state = InterruptState.HIDDEN
         self._interrupt: Optional[ActiveInterrupt] = None
         self._interrupt_sequence = 0
         self._interrupt_timer = QTimer(self)
@@ -48,7 +41,6 @@ class InterruptOverlay(QObject):
         self._interrupt = ActiveInterrupt(
             item, time.monotonic() + item.expires_in, previous_status
         )
-        self._interrupt_state = InterruptState.VISIBLE
         self._arm_interrupt_timer()
         self.statusChanged.emit("Interrupt: " + item.title)
         self.changed.emit()
@@ -60,7 +52,7 @@ class InterruptOverlay(QObject):
         self._interrupt_timer.start(min(2_000_000_000, remaining_ms))
 
     def _interrupt_timeout(self) -> None:
-        if self._interrupt_state is InterruptState.HIDDEN:
+        if self._interrupt is None:
             return
         if time.monotonic() < self._interrupt.deadline:
             self._arm_interrupt_timer()
@@ -68,11 +60,10 @@ class InterruptOverlay(QObject):
             self.dismiss()
 
     def dismiss(self) -> bool:
-        if self._interrupt_state is InterruptState.HIDDEN:
+        if self._interrupt is None:
             return False
         self._interrupt_timer.stop()
         previous_status = self._interrupt.previous_status
-        self._interrupt_state = InterruptState.HIDDEN
         self._interrupt = None
         self.changed.emit()
         if previous_status:
@@ -81,7 +72,7 @@ class InterruptOverlay(QObject):
 
     @property
     def active(self) -> bool:
-        return self._interrupt_state is InterruptState.VISIBLE
+        return self._interrupt is not None
 
     @property
     def title(self) -> str:
