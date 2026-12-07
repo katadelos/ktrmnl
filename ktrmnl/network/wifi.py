@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from enum import Enum, auto
-from typing import Any, Dict, List
+from typing import Any
 
 from PyQt5.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
@@ -71,11 +71,9 @@ class WifiManager(QObject):
         self._ip_address = ""
         self._signal_strength = 0
         self._selected_ssid = ""
-        self._selected_security = "Open"
-        self._selected_profile_id = ""
-        self._password_editable = False
         self._status_text = "Reading stock Wi-Fi status."
-        self._networks: List[Dict[str, Any]] = []
+        self._networks: dict[str, dict[str, Any]] = {}
+        self.networksChanged.connect(self.selectedNetworkChanged)
         self._executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="ktrmnl-wifi"
         )
@@ -95,7 +93,7 @@ class WifiManager(QObject):
 
     @pyqtProperty("QVariantList", notify=networksChanged)
     def networks(self):
-        return self._networks
+        return list(self._networks.values())
 
     @pyqtProperty(bool, notify=stateChanged)
     def scanning(self):
@@ -121,21 +119,27 @@ class WifiManager(QObject):
     def statusText(self):
         return self._status_text
 
+    @property
+    def _selected_network(self):
+        return self._networks.get(self._selected_ssid, {})
+
     @pyqtProperty(str, notify=selectedNetworkChanged)
     def selectedSsid(self):
         return self._selected_ssid
 
     @pyqtProperty(str, notify=selectedNetworkChanged)
     def selectedSecurity(self):
-        return self._selected_security
+        return self._selected_network.get(
+            "security", "WPA2" if self._selected_ssid else "Open"
+        )
 
     @pyqtProperty(bool, notify=selectedNetworkChanged)
     def requiresPassword(self):
-        return self._password_editable and not self._selected_profile_id
+        return self.passwordEditable and not self._selected_network["saved"]
 
     @pyqtProperty(bool, notify=selectedNetworkChanged)
     def passwordEditable(self):
-        return self._password_editable
+        return self._selected_network.get("password_editable", False)
 
     @pyqtProperty(str, notify=stateChanged)
     def connectedSsid(self):
@@ -288,26 +292,24 @@ class WifiManager(QObject):
             previous = networks.get(point.ssid)
             if previous is None or value["signal"] > previous["signal"]:
                 networks[point.ssid] = value
-        self._networks = sorted(
+        by_strength = sorted(
             networks.values(), key=lambda item: item["signal"], reverse=True
         )
+        self._networks = {network["ssid"]: network for network in by_strength}
         self.networksChanged.emit()
-        if self._selected_ssid:
-            self.selectNetwork(self._selected_ssid)
 
     def _update_saved_networks(self, profiles):
         identifiers = self._profile_ids(profiles)
-        for network in self._networks:
+        for network in self._networks.values():
             network["profile_id"] = identifiers.get(
                 (network["ssid"], network["security"]), ""
             )
             network["saved"] = bool(network["profile_id"])
         self.networksChanged.emit()
-        self.selectNetwork(self._selected_ssid)
 
     def _mark_connected_network(self):
         changed = False
-        for network in self._networks:
+        for network in self._networks.values():
             connected = self.connected and network["ssid"] == self._connected_ssid
             if connected != network["connected"]:
                 network["connected"] = connected
@@ -332,12 +334,9 @@ class WifiManager(QObject):
 
     @pyqtSlot(str)
     def selectNetwork(self, ssid):
-        self._selected_ssid = str(ssid)
-        network = next((item for item in self._networks if item["ssid"] == ssid), {})
-        self._selected_security = network.get("security", "WPA2")
-        self._selected_profile_id = network.get("profile_id", "")
-        self._password_editable = network.get("password_editable", False)
-        self.selectedNetworkChanged.emit()
+        if ssid != self._selected_ssid:
+            self._selected_ssid = ssid
+            self.selectedNetworkChanged.emit()
 
     def _connection_profile_id(self, device, ssid, security_name, password):
         profiles = self._profile_ids(device.wifi_list_networks())
@@ -371,9 +370,8 @@ class WifiManager(QObject):
         if not ssid:
             self._set_status("Select a Wi-Fi network.")
             return False
-        if self._selected_ssid != ssid:
-            self.selectNetwork(ssid)
-        security_name = self._selected_security
+        self.selectNetwork(ssid)
+        security_name = self.selectedSecurity
 
         def connect(device):
             if not device.get_wifi():
