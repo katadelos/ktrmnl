@@ -31,7 +31,7 @@ class DisplayImage(QObject):
         self._cache_dir = Path(self._temporary.name)
         self._image_source = self._resolve_image_source()
         self._revision = 0
-        source.imageSourceChanged.connect(self._refresh_image)
+        source.frameChanged.connect(self._refresh_image)
         controller.darkModeChanged.connect(self._refresh_image)
 
     def _refresh_image(self) -> None:

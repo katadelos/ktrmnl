@@ -16,6 +16,7 @@ from PyQt5.QtGui import QImage, QPainter, QPen
 from ktrmnl.app.runtime import (
     ApplicationRuntime,
 )
+from ktrmnl.content.controller import ImageFrame
 
 LOGGER = logging.getLogger("ktrmnl.simulator")
 
@@ -76,7 +77,7 @@ def prepare_scenario(name, config, size):
         write_scenario_content(path, size)
 
         def show_interrupt(content):
-            content._set_image(path, "pixel_exact")
+            content.publish_frame(ImageFrame(path, "pixel_exact"))
             content.setExternalStatus("Content updated.", "ready")
             content.publishInterrupt(
                 "The front door was opened.",

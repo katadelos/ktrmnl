@@ -62,11 +62,14 @@ class RefreshDeadline:
     state: ContentState
 
 
+@dataclass(frozen=True)
+class ImageFrame:
+    path: Path
+    presentation: str = "aspect_fit"
+
+
 class ContentController(QObject):
-    imageSourceChanged = pyqtSignal()
-    imageRevisionChanged = pyqtSignal()
-    imagePresentationChanged = pyqtSignal()
-    hasContentChanged = pyqtSignal()
+    frameChanged = pyqtSignal()
     presentationStateChanged = pyqtSignal()
     statusChanged = pyqtSignal()
     modeChanged = pyqtSignal()
@@ -106,11 +109,9 @@ class ContentController(QObject):
         self._push_images = PushImageStore(
             push_runtime_dir if push_runtime_dir is not None else Path("/tmp/ktrmnl")
         )
-        self._image_source = ""
-        self._showing_identify = False
-        self._dashboard_before_identify: Optional[tuple[Path, str]] = None
+        self._dashboard_frame: Optional[ImageFrame] = None
+        self._identify_frame: Optional[ImageFrame] = None
         self._image_revision = 0
-        self._image_presentation = "aspect_fit"
         self._presentation_state = PresentationState.EMPTY
         self._presentation_detail = ""
         self._status = "Ready"
@@ -144,25 +145,33 @@ class ContentController(QObject):
         directory.mkdir(parents=True, exist_ok=True)
         return directory
 
-    @pyqtProperty(str, notify=imageSourceChanged)
+    @property
+    def _frame(self):
+        return self._identify_frame or self._dashboard_frame
+
+    @pyqtProperty(str, notify=frameChanged)
     def imageSource(self) -> str:
-        return self._image_source
+        return (
+            QUrl.fromLocalFile(str(self._frame.path.absolute())).toString()
+            if self._frame
+            else ""
+        )
 
-    @pyqtProperty(bool, notify=imageSourceChanged)
+    @pyqtProperty(bool, notify=frameChanged)
     def showingIdentify(self) -> bool:
-        return self._showing_identify
+        return self._identify_frame is not None
 
-    @pyqtProperty(int, notify=imageRevisionChanged)
+    @pyqtProperty(int, notify=frameChanged)
     def imageRevision(self) -> int:
         return self._image_revision
 
-    @pyqtProperty(str, notify=imagePresentationChanged)
+    @pyqtProperty(str, notify=frameChanged)
     def imagePresentation(self) -> str:
-        return self._image_presentation
+        return self._frame.presentation if self._frame else "aspect_fit"
 
-    @pyqtProperty(bool, notify=hasContentChanged)
+    @pyqtProperty(bool, notify=frameChanged)
     def hasContent(self) -> bool:
-        return bool(self._image_source)
+        return self._frame is not None
 
     @pyqtProperty(str, notify=presentationStateChanged)
     def presentationState(self) -> str:
@@ -268,40 +277,20 @@ class ContentController(QObject):
             self._refresh_rate = seconds
             self.refreshRateChanged.emit()
 
-    def _set_image(
-        self, path: Path, presentation: str, *, identify: bool = False
+    def publish_frame(
+        self, frame: Optional[ImageFrame], *, identify: bool = False
     ) -> None:
-        source = QUrl.fromLocalFile(str(path.resolve())).toString()
-        had_content = self.hasContent
-        presentation_changed = presentation != self._image_presentation
-        if identify and not self._showing_identify and had_content:
-            self._dashboard_before_identify = (
-                Path(QUrl(self._image_source).toLocalFile()),
-                self._image_presentation,
-            )
-        elif not identify:
-            self._dashboard_before_identify = None
-        self._image_source = source
-        self._showing_identify = identify
-        self._image_presentation = presentation
+        if frame is None:
+            self._displayed_push_sequence = 0
+            if not self.hasContent:
+                return
+        if identify:
+            self._identify_frame = frame
+        else:
+            self._identify_frame = None
+            self._dashboard_frame = frame
         self._image_revision += 1
-        self.imageSourceChanged.emit()
-        self.imageRevisionChanged.emit()
-        if presentation_changed:
-            self.imagePresentationChanged.emit()
-        if had_content != self.hasContent:
-            self.hasContentChanged.emit()
-
-    def _clear_image(self) -> None:
-        self._displayed_push_sequence = 0
-        if self._image_source:
-            self._image_source = ""
-            self._showing_identify = False
-            self._dashboard_before_identify = None
-            self._image_revision += 1
-            self.imageSourceChanged.emit()
-            self.imageRevisionChanged.emit()
-            self.hasContentChanged.emit()
+        self.frameChanged.emit()
 
     def start(self) -> None:
         if self._state is ContentState.STOPPED:
@@ -367,7 +356,7 @@ class ContentController(QObject):
             or previous.source is not requested.source
             or requested.source is not ContentMode.TRMNL
         ):
-            self._clear_image()
+            self.publish_frame(None)
         self.refresh()
 
     def _store_friendly_id(self, friendly_id: str) -> bool:
@@ -481,12 +470,11 @@ class ContentController(QObject):
             self._refresh_trmnl(identify=True)
 
     def _refresh_trmnl(self, *, identify: bool = False) -> None:
-        if self._showing_identify and not identify:
-            dashboard = self._dashboard_before_identify
-            if dashboard and dashboard[0].is_file():
-                self._set_image(*dashboard)
-            else:
-                self._clear_image()
+        if self.showingIdentify and not identify:
+            dashboard = self._dashboard_frame
+            self.publish_frame(
+                dashboard if dashboard and dashboard.path.is_file() else None
+            )
         access = self.config.trmnl_access
         if not access.configured:
             self._set_status(access.value + ".")
@@ -627,7 +615,9 @@ class ContentController(QObject):
             else "aspect_fit"
         )
         if self._identifying or not self._overlay.active:
-            self._set_image(outcome.path, presentation, identify=self._identifying)
+            self.publish_frame(
+                ImageFrame(outcome.path, presentation), identify=self._identifying
+            )
         self._set_status("Content updated.")
         self._set_presentation_state(PresentationState.READY)
         self._schedule(self._next_display_interval(outcome.special_function))
@@ -661,14 +651,14 @@ class ContentController(QObject):
             except (OSError, ImageValidationError) as error:
                 last_error = str(error)
                 continue
-            self._set_image(path, "aspect_fit")
+            self.publish_frame(ImageFrame(path))
             self._set_status("Local image: " + path.name)
             self._set_presentation_state(PresentationState.READY)
             refresh_rate = self.config.local_image_refresh_rate
             self._set_refresh_rate(refresh_rate)
             self._schedule(refresh_rate)
             return
-        self._clear_image()
+        self.publish_frame(None)
         if last_error is None:
             self._set_status(
                 f"No local images: {directory}"
@@ -695,7 +685,7 @@ class ContentController(QObject):
             if latest.sequence != self._displayed_push_sequence:
                 self._display_push(latest)
             return
-        self._clear_image()
+        self.publish_frame(None)
         self._set_status("No pushed image. Send POST /push/image.")
         self._set_presentation_state(PresentationState.EMPTY)
 
@@ -721,7 +711,7 @@ class ContentController(QObject):
             )
             return
         self._displayed_push_sequence = item.sequence
-        self._set_image(destination, "aspect_fit")
+        self.publish_frame(ImageFrame(destination))
         self._set_status(f"Pushed image #{item.sequence}.")
         self._set_presentation_state(PresentationState.READY)
 

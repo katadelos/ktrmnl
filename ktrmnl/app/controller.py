@@ -82,7 +82,7 @@ class KtrmnlController(QObject):
         self._setting_error = ""
         self._power_status = "Sleep is available on the device."
         self._screen_changes = 0
-        self.content.imageRevisionChanged.connect(self._content_image_changed)
+        self.content.frameChanged.connect(self._content_image_changed)
         self.content.statusChanged.connect(self.statusChanged)
         self.content.modeChanged.connect(self.statusChanged)
         self.content.modeChanged.connect(self._refresh_menu)

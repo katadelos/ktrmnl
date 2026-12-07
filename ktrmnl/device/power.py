@@ -100,9 +100,8 @@ class StockPower(QObject):
         controller.deviceChanged.connect(self.reconsider)
         content.stateChanged.connect(self.reconsider)
         for signal in (
-            content.imageRevisionChanged,
+            content.frameChanged,
             content.modeChanged,
-            content.hasContentChanged,
             content.busyChanged,
             content.interruptChanged,
             content.refreshRateChanged,
