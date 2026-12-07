@@ -3,7 +3,6 @@ from __future__ import annotations
 import ctypes
 from enum import Enum
 from pathlib import Path
-from typing import Optional
 
 from PyQt5.QtCore import QCoreApplication
 from PyQt5.QtGui import QGuiApplication
@@ -84,11 +83,6 @@ class StockDisplayBackend:
         elif self._platform is not None:
             self._platform.ereader_request_full_refresh()
             self._window.update()
-
-    def transition_refresh(self, inverted: Optional[bool] = None) -> None:
-        if inverted is not None:
-            self.set_night_mode(inverted)
-        self.full_refresh()
 
     def wait_for_refresh(self) -> None:
         if self._state is DisplayState.DETACHED:

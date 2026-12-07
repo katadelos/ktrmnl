@@ -153,10 +153,6 @@ class _Display:
     def full_refresh(self):
         pass
 
-    def transition_refresh(self, inverted=None):
-        if inverted is not None:
-            self.inverted = bool(inverted)
-
     def set_interactive_mode(self, active: bool):
         self.interactive_modes.append(bool(active))
 

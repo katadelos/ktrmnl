@@ -72,10 +72,7 @@ FocusScope {
         if (!controller || lifecycle !== AppView.Ready) return
         // Read the state directly: derived bindings can update after this handler.
         controller.setUiState(uiPolicy(screen, overlay))
-        if (screen === AppView.Content && overlay === AppView.NoOverlay)
-            Qt.callLater(controller.requestFullRefresh)
-        else
-            Qt.callLater(controller.requestTransitionRefresh)
+        Qt.callLater(controller.requestFullRefresh)
     }
     onScreenChanged: syncUiState()
     onOverlayChanged: syncUiState()
@@ -476,7 +473,7 @@ FocusScope {
         target: root.controller
         function onBatteryAlertChanged() {
             if (root.lifecycle === AppView.Ready)
-                Qt.callLater(root.controller.requestTransitionRefresh)
+                Qt.callLater(root.controller.requestFullRefresh)
         }
         function onConfigStateChanged() {
             if (root.controller.firstRun && !root.onboardingActive) root.showFirstRunPreview()

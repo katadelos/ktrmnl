@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, Optional, Tuple
+from typing import Dict, Tuple
 
 from PyQt5.QtCore import (
     QObject,
@@ -154,11 +154,6 @@ class SimulatorDisplayBackend(QObject):
             self.geometryChanged.emit()
 
     def full_refresh(self) -> None:
-        self.fullRefreshRequested.emit()
-
-    def transition_refresh(self, inverted: Optional[bool] = None) -> None:
-        if inverted is not None:
-            self.set_night_mode(inverted)
         self.fullRefreshRequested.emit()
 
     def set_interactive_mode(self, active: bool) -> None:

@@ -15,7 +15,7 @@ from PyQt5.QtCore import (
 )
 
 from ktrmnl.app.menu import SETTING_SPECS, SettingsMenu
-from ktrmnl.app.refresh import DisplayRefresh, RefreshState
+from ktrmnl.app.refresh import DisplayRefresh
 from ktrmnl.app.status import DeviceStatus
 from ktrmnl.config.defaults import TRMNL_URL
 from ktrmnl.config.store import KtrmnlConfig
@@ -570,7 +570,7 @@ class KtrmnlController(QObject):
         self._set_setting_error("")
         self._refresh_menu()
         self._set_first_run(True)
-        QTimer.singleShot(0, self.requestTransitionRefresh)
+        QTimer.singleShot(0, self.requestFullRefresh)
         return True
 
     @pyqtSlot()
@@ -600,11 +600,7 @@ class KtrmnlController(QObject):
 
     @pyqtSlot()
     def requestFullRefresh(self) -> None:
-        self._display_refresh.request(RefreshState.CLEAR)
-
-    @pyqtSlot()
-    def requestTransitionRefresh(self) -> None:
-        self._display_refresh.request(RefreshState.TRANSITION)
+        self._display_refresh.request()
 
     @pyqtSlot()
     def toggleRotation(self) -> None:
