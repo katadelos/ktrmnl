@@ -165,13 +165,8 @@ Rectangle {
                 id: choiceLabel
                 anchors.left: parent.left
                 anchors.leftMargin: root.theme.compactMargin
-                anchors.top: menuRow.stackedChoice ? parent.top : undefined
-                anchors.topMargin: menuRow.stackedChoice
-                                   ? Math.round(8 * root.theme.scale)
-                                   : 0
-                anchors.verticalCenter: menuRow.stackedChoice
-                                        ? undefined
-                                        : parent.verticalCenter
+                y: menuRow.stackedChoice ? Math.round(8 * root.theme.scale)
+                                         : Math.round((parent.height - height) / 2)
                 width: menuRow.stackedChoice
                        ? parent.width - root.theme.compactMargin * 2
                        : Math.min(Math.round(240 * root.theme.scale), parent.width * 0.30)
@@ -189,13 +184,8 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.leftMargin: root.theme.compactMargin
                 anchors.rightMargin: root.theme.compactMargin
-                anchors.bottom: menuRow.stackedChoice ? parent.bottom : undefined
-                anchors.bottomMargin: menuRow.stackedChoice
-                                      ? Math.round(8 * root.theme.scale)
-                                      : 0
-                anchors.verticalCenter: menuRow.stackedChoice
-                                        ? undefined
-                                        : parent.verticalCenter
+                y: menuRow.stackedChoice ? parent.height - height - Math.round(8 * root.theme.scale)
+                                         : Math.round((parent.height - height) / 2)
                 height: Math.round(42 * root.theme.scale)
                 visible: menuRow.itemKind === "choice"
                 z: 2
