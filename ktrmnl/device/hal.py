@@ -163,10 +163,16 @@ class EreaderClient:
                 try:
                     if light is not None and light.enabled:
                         device.set_frontlight(False)
+                    LOGGER.info("entering HAL suspend timer_seconds=%s", seconds)
                     if seconds is None:
                         device.suspend()
                     else:
                         device.suspend_for(int(seconds))
+                    LOGGER.info(
+                        "HAL suspend returned wake=%s slept_ms=%s",
+                        device.get_last_wake().reason.name,
+                        device.get_last_sleep_ms(),
+                    )
                 finally:
                     if light is not None and light.enabled:
                         device.set_brightness(light.brightness)

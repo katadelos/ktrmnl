@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import faulthandler
 import logging
 import os
 import signal
@@ -52,7 +51,6 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     configure_logging(runtime="device")
-    faulthandler.enable()
     config = KtrmnlConfig(
         args.config,
         defaults={

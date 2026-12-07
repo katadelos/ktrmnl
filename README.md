@@ -123,6 +123,15 @@ Settings are saved on the reader in `/mnt/us/ktrmnl/config.json` on Kindle or
 `/mnt/onboard/ktrmnl/config.json` on Kobo. Most settings can be changed in the
 app; [config.example.json](config.example.json) lists the configuration keys.
 
+## Device crash diagnostics
+
+Set `KTRMNL_DIAGNOSTICS_DIR` to a writable directory on persistent storage
+when launching ktrmnl. The UI syncs its records to `device.log` (128 KiB with
+one rotated copy), including suspend entry and return. Native crashes write
+thread stacks to `device.fault`. Sending `SIGUSR1` to the UI writes a thread
+dump while it continues running. The native `reader-session` launcher records
+the UI PID and terminating signal in the firmware system log.
+
 ## Development
 
 The host simulator runs the same interface with simulated device and Wi-Fi
