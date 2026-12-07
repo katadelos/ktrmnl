@@ -9,22 +9,33 @@ from PyQt5.QtCore import QLocale
 
 from ktrmnl.config.defaults import TRMNL_URL
 
-_MODE_LABELS = {
-    "trmnl": "TRMNL",
-    "interrupt": "Interrupt",
-    "local_images": "Local images",
-    "http_push": "HTTP push",
-}
-
 SETTING_SPECS: Dict[str, Dict[str, object]] = {
     "setting-content-source": {
         "key": "content_source",
         "kind": "choice",
         "choices": [
-            {"value": value, "label": label, "shortLabel": short_label}
-            for (value, label), short_label in zip(
-                _MODE_LABELS.items(), ("TRMNL", "Interrupt", "Local", "Push")
-            )
+            {"value": "trmnl", "label": "TRMNL", "labelKey": "mode.trmnl"},
+            {
+                "value": "interrupt",
+                "label": "Interrupt",
+                "labelKey": "mode.interrupt",
+                "shortLabel": "Interrupt",
+                "shortLabelKey": "mode.interrupt_short",
+            },
+            {
+                "value": "local_images",
+                "label": "Local images",
+                "labelKey": "mode.local_images",
+                "shortLabel": "Local",
+                "shortLabelKey": "mode.local_short",
+            },
+            {
+                "value": "http_push",
+                "label": "HTTP push",
+                "labelKey": "mode.http_push",
+                "shortLabel": "Push",
+                "shortLabelKey": "mode.push_short",
+            },
         ],
     },
     "setting-service": {
@@ -105,8 +116,17 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
         "key": "qt_backend",
         "kind": "choice",
         "choices": [
-            {"value": "x11", "label": "Stock X11", "shortLabel": "X11"},
-            {"value": "framebuffer", "label": "Framebuffer"},
+            {
+                "value": "x11",
+                "label": "Stock X11",
+                "labelKey": "backend.x11",
+                "shortLabel": "X11",
+            },
+            {
+                "value": "framebuffer",
+                "label": "Framebuffer",
+                "labelKey": "backend.framebuffer",
+            },
         ],
     },
     "setting-sleep": {"key": "sleep_between_refreshes", "kind": "toggle"},
@@ -199,18 +219,7 @@ class SettingsMenu:
                 if spec["kind"] == "toggle":
                     item["checked"] = bool(self.config.get(str(spec["key"])))
                 if spec["kind"] == "choice":
-                    current = str(self._setting_value(spec))
-                    item["choices"] = [
-                        {
-                            "value": choice["value"],
-                            "label": self._choice_label(str(spec["key"]), choice),
-                            "shortLabel": self._choice_short_label(
-                                str(spec["key"]), choice
-                            ),
-                            "selected": str(choice["value"]) == current,
-                        }
-                        for choice in spec.get("choices", [])
-                    ]
+                    item["choices"] = self._choices(spec, self._setting_value(spec))
             elif item_id in _SUBMENU_ITEMS:
                 item["kind"] = "submenu"
             else:
@@ -340,7 +349,7 @@ class SettingsMenu:
         if kind == "choice":
             for choice in spec.get("choices", []):
                 if str(choice["value"]) == str(value):
-                    return self._choice_label(key, choice)
+                    return self._choice_label(choice)
         if kind == "toggle":
             return (
                 self._t("detail.on", "On")
@@ -362,43 +371,28 @@ class SettingsMenu:
             return f"{value} {unit}"
         return str(value or self._t("detail.not_set", "Not set"))
 
-    def _choice_label(self, key: str, choice: Mapping[str, object]) -> str:
-        if key == "qt_backend":
-            return self._t(
-                "backend." + str(choice["value"]),
-                str(choice.get("label") or ""),
-            )
-        if key == "content_source":
-            mode_key = {
-                "trmnl": "mode.trmnl",
-                "interrupt": "mode.interrupt",
-                "local_images": "mode.local_images",
-                "http_push": "mode.http_push",
-            }.get(str(choice.get("value") or ""))
-            if mode_key:
-                return self._t(mode_key, str(choice.get("label") or ""))
-        return str(choice.get("label") or "")
+    def _choice_label(self, choice: Mapping[str, object]) -> str:
+        label = str(choice["label"])
+        return (
+            self._t(str(choice["labelKey"]), label) if "labelKey" in choice else label
+        )
 
-    def _choice_short_label(self, key: str, choice: Mapping[str, object]) -> str:
-        if key == "qt_backend":
-            return (
-                str(choice["shortLabel"])
-                if "shortLabel" in choice
-                else self._choice_label(key, choice)
+    def _choices(self, spec, current):
+        choices = []
+        for choice in spec["choices"]:
+            label = self._choice_label(choice)
+            short_label = choice.get("shortLabel", label)
+            if "shortLabelKey" in choice:
+                short_label = self._t(choice["shortLabelKey"], short_label)
+            choices.append(
+                {
+                    "value": choice["value"],
+                    "label": label,
+                    "shortLabel": short_label,
+                    "selected": str(choice["value"]) == str(current),
+                }
             )
-        if key == "content_source":
-            mode_key = {
-                "trmnl": "mode.trmnl",
-                "interrupt": "mode.interrupt_short",
-                "local_images": "mode.local_short",
-                "http_push": "mode.push_short",
-            }.get(str(choice.get("value") or ""))
-            if mode_key:
-                return self._t(
-                    mode_key,
-                    str(choice.get("shortLabel") or choice.get("label") or ""),
-                )
-        return str(choice.get("shortLabel") or self._choice_label(key, choice))
+        return choices
 
     def open(self, page: str) -> None:
         if page not in self._menu_pages:
@@ -423,17 +417,8 @@ class SettingsMenu:
         definition["itemId"] = str(item_id)
         definition["value"] = self._setting_value(spec)
         definition["hasValue"] = bool(self.config.get(key))
-        if spec.get("choices"):
-            current = str(self._setting_value(spec))
-            definition["choices"] = [
-                {
-                    "value": choice["value"],
-                    "label": self._choice_label(key, choice),
-                    "shortLabel": self._choice_short_label(key, choice),
-                    "selected": str(choice["value"]) == current,
-                }
-                for choice in spec["choices"]
-            ]
+        if spec["kind"] == "choice":
+            definition["choices"] = self._choices(spec, definition["value"])
         for item in self.items:
             if str(item.get("id") or "") == str(item_id):
                 definition["label"] = str(item.get("label") or "Setting")
