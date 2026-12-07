@@ -323,6 +323,34 @@ class WifiManager(QObject):
         self._password_editable = network.get("password_editable", False)
         self.selectedNetworkChanged.emit()
 
+    def _connection_profile_id(self, device, ssid, security_name, password):
+        from ereader_hal import WifiConfig, WifiSecurity
+
+        profiles = self._profile_ids(device.wifi_list_networks())
+        saved_id = profiles.get((ssid, security_name))
+        if saved_id is not None and not password:
+            return saved_id
+
+        security = {
+            "Open": WifiSecurity.OPEN,
+            "WPA2": WifiSecurity.WPA_PSK,
+            "WPA3": WifiSecurity.SAE,
+        }.get(security_name)
+        if security is None or not device.get_wifi_capabilities().security_write & (
+            1 << security
+        ):
+            raise WifiError("Use stock Wi-Fi settings for this network's security mode")
+        if security != WifiSecurity.OPEN and not password:
+            raise WifiError(
+                "This network has no saved credentials. Enter its Wi-Fi password."
+            )
+
+        config = WifiConfig(ssid=ssid, security=security, password=password or None)
+        if saved_id is None:
+            return device.wifi_add_network(config).network_id
+        result = device.wifi_update_network(saved_id, config)
+        return result.network_id or saved_id
+
     @pyqtSlot(str, str)
     def connectNetwork(self, ssid, password):
         if not ssid:
@@ -333,44 +361,11 @@ class WifiManager(QObject):
         security_name = self._selected_security
 
         def connect(device):
-            from ereader_hal import WifiConfig, WifiSecurity
-
             if not device.get_wifi():
                 device.set_wifi(True)
-            profiles = [
-                item
-                for item in device.wifi_list_networks()
-                if item.ssid == ssid and _SECURITY[item.security.name] == security_name
-            ]
-            if profiles and not password:
-                identifier = profiles[0].id
-            else:
-                security = {
-                    "Open": WifiSecurity.OPEN,
-                    "WPA2": WifiSecurity.WPA_PSK,
-                    "WPA3": WifiSecurity.SAE,
-                }.get(security_name)
-                if (
-                    security is None
-                    or not device.get_wifi_capabilities().security_write
-                    & (1 << security)
-                ):
-                    raise WifiError(
-                        "Use stock Wi-Fi settings for this network's security mode"
-                    )
-                if security != WifiSecurity.OPEN and not password:
-                    raise WifiError(
-                        "This network has no saved credentials. Enter its Wi-Fi password."
-                    )
-                config = WifiConfig(
-                    ssid=ssid, security=security, password=password or None
-                )
-                if profiles:
-                    identifier = profiles[0].id
-                    result = device.wifi_update_network(identifier, config)
-                    identifier = result.network_id or identifier
-                else:
-                    identifier = device.wifi_add_network(config).network_id
+            identifier = self._connection_profile_id(
+                device, ssid, security_name, password
+            )
             device.wifi_connect(identifier, wait_for_address=True, timeout_ms=30000)
             return device.get_wifi_status(), device.wifi_list_networks()
 
