@@ -255,54 +255,48 @@ class PushWebServer(QObject):
     def handle_get(self, request):
         self._send(request, b"Not found\n", "text/plain; charset=utf-8", 404)
 
+    def _push_image(self, request: BaseHTTPRequestHandler, query: str) -> dict:
+        body = self._read_body(request, self._MAX_IMAGE_BODY)
+        if not body:
+            raise ValueError("image body is empty")
+        params = parse_qs(query, keep_blank_values=True)
+        item = self.controller.content.publishPushImage(
+            body,
+            filename=params.get("filename", [""])[-1],
+            content_type=request.headers.get("Content-Type", ""),
+        )
+        return {"status": "queued", "sequence": item.sequence, "bytes": len(body)}
+
+    def _push_interrupt(self, request: BaseHTTPRequestHandler, _query: str) -> dict:
+        payload = self._read_json(request)
+        item = self.controller.content.publishInterrupt(
+            payload.get("message") or payload.get("text") or "",
+            title=payload.get("title", ""),
+            expires_in=payload.get("expires_in"),
+            invert=payload.get("invert", False),
+        )
+        return {
+            "status": "queued",
+            "sequence": item.sequence,
+            "expires_in": item.expires_in,
+            "invert": item.invert,
+        }
+
     def handle_post(self, request: BaseHTTPRequestHandler) -> None:
         parsed = urlparse(request.path)
-        push_mode = self.pushMode
-        if parsed.path == "/push/image" and push_mode != "http_push":
-            self._send_json(request, {"error": "image push mode is not active"}, 404)
-            return
-        if parsed.path == "/push/interrupt" and push_mode != "interrupt":
-            self._send_json(request, {"error": "interrupt mode is not active"}, 404)
-            return
-        if parsed.path not in {"/push/image", "/push/interrupt"}:
+        endpoint = {
+            "/push/image": (PushRoute.IMAGE, "image push", self._push_image),
+            "/push/interrupt": (PushRoute.INTERRUPT, "interrupt", self._push_interrupt),
+        }.get(parsed.path)
+        if endpoint is None:
             self._send(request, b"Not found\n", "text/plain; charset=utf-8", 404)
             return
+        route, label, publish = endpoint
+        if route.value != self.pushMode:
+            self._send_json(request, {"error": f"{label} mode is not active"}, 404)
+            return
         try:
-            if parsed.path == "/push/image":
-                body = self._read_body(request, self._MAX_IMAGE_BODY)
-                if not body:
-                    raise ValueError("image body is empty")
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                filename = str(query.get("filename", [""])[-1])
-                item = self.controller.content.publishPushImage(
-                    body,
-                    filename=filename,
-                    content_type=str(request.headers.get("Content-Type", "")),
-                )
-                self._send_json(
-                    request,
-                    {"status": "queued", "sequence": item.sequence, "bytes": len(body)},
-                )
-                return
-            if parsed.path == "/push/interrupt":
-                payload = self._read_json(request)
-                message = payload.get("message") or payload.get("text") or ""
-                item = self.controller.content.publishInterrupt(
-                    message,
-                    title=payload.get("title", ""),
-                    expires_in=payload.get("expires_in"),
-                    invert=payload.get("invert", False),
-                )
-                self._send_json(
-                    request,
-                    {
-                        "status": "queued",
-                        "sequence": item.sequence,
-                        "expires_in": item.expires_in,
-                        "invert": item.invert,
-                    },
-                )
-                return
+            self._send_json(request, publish(request, parsed.query))
         except ValueError as error:
             LOGGER.warning("invalid push request path=%s: %s", parsed.path, error)
             self._send_json(request, {"error": str(error)}, 400)
