@@ -12,7 +12,7 @@ from urllib.parse import urljoin
 from PyQt5.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 
 from ktrmnl.config.defaults import ContentMode
-from ktrmnl.config.store import KtrmnlConfig
+from ktrmnl.config.store import KtrmnlConfig, TrmnlAccess
 from ktrmnl.content.http import (
     SPECIAL_FUNCTION_HEADER,
     DisplayFetchFailure,
@@ -436,26 +436,11 @@ class ContentController(QObject):
             ContentState.RETRY_SCHEDULED, delay_ms=self.config.retry_interval * 1000
         )
 
-    def _trmnl_configuration_error(self) -> str:
-        if not self.config.base_url:
-            return "TRMNL server not configured"
-        if self.config.hosted_trmnl and not self.config.api_key:
-            return (
-                ""
-                if self.config.friendly_id
-                else "Enter your TRMNL device ID in Content settings"
-            )
-        if not self.config.api_key.strip():
-            return "TRMNL API token not configured"
-        return ""
-
     @pyqtSlot()
     def identify(self) -> None:
         if (
             self._state is not ContentState.CLOSED
-            and self._mode in {ContentMode.TRMNL, ContentMode.INTERRUPT}
-            and self.config.get("identify_assigned")
-            and self.config.api_key
+            and self.config.identify_available
             and not (self.busy and self._identifying)
         ):
             self._refresh_trmnl(identify=True)
@@ -467,9 +452,9 @@ class ContentController(QObject):
                 self._set_image(*dashboard)
             else:
                 self._clear_image()
-        configuration_error = self._trmnl_configuration_error()
-        if configuration_error:
-            self._set_status(configuration_error + ".")
+        access = self.config.trmnl_access
+        if not access.configured:
+            self._set_status(access.value + ".")
             self._set_presentation_state(PresentationState.EMPTY)
             self._consume_latest_interrupt()
             return
@@ -529,7 +514,7 @@ class ContentController(QObject):
         base = self.config.base_url.rstrip("/") + "/"
         self._transition(ContentState.FETCHING)
         headers = display_headers(self.config, self.device, self.wifi, mac)
-        if self.config.hosted_trmnl and not self.config.api_key:
+        if self.config.trmnl_access is TrmnlAccess.PROVISION:
             self._set_status("Checking TRMNL device registration.")
             self._network.provision(
                 self._generation, urljoin(base, "api/setup"), headers

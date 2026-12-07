@@ -147,13 +147,7 @@ class KtrmnlController(QObject):
 
     @pyqtProperty(bool, notify=configStateChanged)
     def trmnlConfigured(self) -> bool:
-        return bool(
-            self.config.base_url
-            and (
-                self.config.api_key
-                or (self.config.hosted_trmnl and self.config.friendly_id)
-            )
-        )
+        return self.config.trmnl_access.configured
 
     @pyqtProperty(bool, notify=configStateChanged)
     def hostedTrmnl(self) -> bool:

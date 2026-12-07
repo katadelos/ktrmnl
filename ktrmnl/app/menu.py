@@ -241,9 +241,7 @@ class SettingsMenu:
         if item_id == "show-trmnl-id" and not self.config.friendly_id:
             return False
         if item_id == "identify":
-            return self.config.content_source in {"trmnl", "interrupt"} and bool(
-                self.config.api_key and self.config.get("identify_assigned")
-            )
+            return self.config.identify_available
         return not self._unavailable_reason(item_id)
 
     def _unavailable_reason(self, item_id: str) -> str:

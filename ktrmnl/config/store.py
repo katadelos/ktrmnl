@@ -17,6 +17,18 @@ from ktrmnl.config.validation import (
 )
 
 
+class TrmnlAccess(Enum):
+    NEED_SERVER = "TRMNL server not configured"
+    NEED_DEVICE_ID = "Enter your TRMNL device ID in Content settings"
+    NEED_TOKEN = "TRMNL API token not configured"
+    PROVISION = "provision"
+    DISPLAY = "display"
+
+    @property
+    def configured(self) -> bool:
+        return self in {TrmnlAccess.PROVISION, TrmnlAccess.DISPLAY}
+
+
 class ConfigState(Enum):
     DEFAULTS = "defaults"
     PERSISTED = "persisted"
@@ -229,6 +241,24 @@ class KtrmnlConfig:
     @property
     def hosted_trmnl(self) -> bool:
         return self.base_url == TRMNL_URL
+
+    @property
+    def trmnl_access(self) -> TrmnlAccess:
+        if not self.base_url:
+            return TrmnlAccess.NEED_SERVER
+        if self.api_key.strip():
+            return TrmnlAccess.DISPLAY
+        if not self.hosted_trmnl:
+            return TrmnlAccess.NEED_TOKEN
+        return TrmnlAccess.PROVISION if self.friendly_id else TrmnlAccess.NEED_DEVICE_ID
+
+    @property
+    def identify_available(self) -> bool:
+        return (
+            self.content_source in {"trmnl", "interrupt"}
+            and self.trmnl_access is TrmnlAccess.DISPLAY
+            and bool(self.get("identify_assigned"))
+        )
 
     @property
     def content_source(self) -> str:
