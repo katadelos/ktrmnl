@@ -169,16 +169,16 @@ class SimulatorWifiManager(QObject):
             else "Wi-Fi connection ready."
         )
 
-    @pyqtSlot(str, str)
-    def connectNetwork(self, ssid: str, password: str) -> None:
-        self._connect(str(ssid), str(password), "")
+    @pyqtSlot(str, str, result=bool)
+    def connectNetwork(self, ssid: str, password: str) -> bool:
+        return self._connect(str(ssid), str(password), "")
 
-    def _connect(self, ssid: str, password: str, security: str) -> None:
-        if self._polling is WifiPolling.CLOSED:
-            return
+    def _connect(self, ssid: str, password: str, security: str) -> bool:
+        if self._polling in {WifiPolling.CLOSED, WifiPolling.PAUSED}:
+            return False
         if not ssid:
             self._set_status("Select a Wi-Fi network.")
-            return
+            return False
         self._selected_ssid = ssid
         self._selected_security = security or next(
             (item["security"] for item in self._networks if item["ssid"] == ssid),
@@ -187,7 +187,7 @@ class SimulatorWifiManager(QObject):
         self.selectedNetworkChanged.emit()
         if (password or self.requiresPassword) and not 8 <= len(password) <= 64:
             self._set_status("The Wi-Fi password must contain 8 to 64 characters.")
-            return
+            return False
         self._operation = WifiOperation.CONNECT
         self.stateChanged.emit()
         self.hal.set_radio_powered(True)
@@ -203,6 +203,7 @@ class SimulatorWifiManager(QObject):
         self.connectedChanged.emit()
         self.stateChanged.emit()
         self._set_status("Connected to " + ssid + ".")
+        return True
 
     @pyqtSlot()
     def toggleRadio(self) -> None:

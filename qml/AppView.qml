@@ -354,8 +354,7 @@ FocusScope {
             if (wifiBackend.requiresPassword) {
                 wifiPage.clearPassword()
                 openMenu("wifi-password")
-            } else {
-                wifiBackend.connectNetwork(network.ssid, "")
+            } else if (wifiBackend.connectNetwork(network.ssid, "")) {
                 openMenu("wifi-connect")
             }
         } else if (index === networkCount) {
@@ -367,8 +366,8 @@ FocusScope {
 
     function submitPassword(password) {
         if (!wifiBackend.selectedSsid || !password.length) return
-        wifiBackend.connectNetwork(wifiBackend.selectedSsid, password)
-        openMenu("wifi-connect")
+        if (wifiBackend.connectNetwork(wifiBackend.selectedSsid, password))
+            openMenu("wifi-connect")
     }
 
     function activate(itemId) {

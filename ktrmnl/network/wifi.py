@@ -147,10 +147,14 @@ class WifiManager(QObject):
             self.statusChanged.emit()
 
     def _submit(self, name, operation):
-        if (
-            self._polling in {WifiPolling.PAUSED, WifiPolling.CLOSED}
-            or self.operation_busy
-        ):
+        if self._polling in {WifiPolling.PAUSED, WifiPolling.CLOSED}:
+            return False
+        # The serial executor finishes the poll first. Its superseded result
+        # is ignored, and the connection supplies a fresh status of its own.
+        supersedes_poll = (
+            name is WifiOperation.CONNECT and self._operation is WifiOperation.STATUS
+        )
+        if self.operation_busy and not supersedes_poll:
             return False
         self._operation = name
         if name is not WifiOperation.STATUS:
@@ -351,11 +355,11 @@ class WifiManager(QObject):
         result = device.wifi_update_network(saved_id, config)
         return result.network_id or saved_id
 
-    @pyqtSlot(str, str)
+    @pyqtSlot(str, str, result=bool)
     def connectNetwork(self, ssid, password):
         if not ssid:
             self._set_status("Select a Wi-Fi network.")
-            return
+            return False
         if self._selected_ssid != ssid:
             self.selectNetwork(ssid)
         security_name = self._selected_security
@@ -369,8 +373,10 @@ class WifiManager(QObject):
             device.wifi_connect(identifier, wait_for_address=True, timeout_ms=30000)
             return device.get_wifi_status(), device.wifi_list_networks()
 
-        if self._submit(WifiOperation.CONNECT, connect):
-            self._set_status("Connecting to " + str(ssid) + ".")
+        if not self._submit(WifiOperation.CONNECT, connect):
+            return False
+        self._set_status("Connecting to " + str(ssid) + ".")
+        return True
 
     @pyqtSlot()
     def toggleRadio(self):

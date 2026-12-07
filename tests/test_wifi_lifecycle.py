@@ -188,6 +188,17 @@ class WifiLifecycleTests(unittest.TestCase):
         self.wait_idle()
         self.assertEqual(self.device.calls, ["status", "status"])
 
+    def test_connect_during_status_poll_is_accepted_once(self):
+        self.device.block.clear()
+        self.wifi._poll_status()
+        self.assertTrue(self.wifi.connectNetwork("Home", "password"))
+        self.assertTrue(self.wifi.connecting)
+        self.assertFalse(self.wifi.connectNetwork("Home", "password"))
+        self.device.block.set()
+        self.wait_idle()
+        self.assertEqual(self.device.calls.count(("connect", "new-profile")), 1)
+        self.assertEqual(self.wifi.statusText, "Connected to Home.")
+
     def test_status_failure_clears_stale_connection(self):
         self.device.fail = True
         self.wifi._poll_status()
