@@ -26,6 +26,7 @@ LOGGER = logging.getLogger("ktrmnl.controller")
 
 
 CREDENTIAL_KEYS = {"base_url", "api_key", "friendly_id"}
+LIVE_SETTINGS = {"frontlight_enabled", "frontlight_brightness", "rotation", "dark_mode"}
 CONTENT_KEYS = CREDENTIAL_KEYS | {
     "content_source",
     "retry_interval",
@@ -286,6 +287,7 @@ class KtrmnlController(QObject):
 
     @pyqtSlot(str)
     def openMenuPage(self, page: str) -> None:
+        self.clearSettingError()
         self._menu.open(page)
         self.menuItemsChanged.emit()
 
@@ -385,8 +387,8 @@ class KtrmnlController(QObject):
             values = {**values, "identify_assigned": False}
         previous = {key: self.config.get(key) for key in values}
         try:
-            if {"frontlight_enabled", "frontlight_brightness"}.intersection(values):
-                self._save_frontlight_settings(values)
+            if LIVE_SETTINGS.intersection(values):
+                self._save_live_settings(values, previous)
             else:
                 self.config.update(values)
         except (KeyError, TypeError, ValueError) as error:
@@ -402,7 +404,8 @@ class KtrmnlController(QObject):
             )
             return False
         changed = {key for key, old in previous.items() if self.config.get(key) != old}
-        self._settings_changed(changed)
+        if changed:
+            self._settings_changed(changed)
         self.clearSettingError()
         return True
 
@@ -414,10 +417,8 @@ class KtrmnlController(QObject):
         else:
             self.content.setExternalStatus("Configuration updated.")
         if "rotation" in changed:
-            self._apply_rotation(self.config.rotation)
             self.rotationChanged.emit()
         if "dark_mode" in changed:
-            self._apply_dark_mode(self.config.dark_mode)
             self.darkModeChanged.emit()
         if "battery_low_threshold" in changed:
             self._device_status.evaluate_battery()
@@ -429,25 +430,32 @@ class KtrmnlController(QObject):
         if "content_source" not in changed:
             self._refresh_menu()
 
-    def _save_frontlight_settings(self, values: Mapping[str, object]) -> None:
-        previous = {key: self.config.get(key) for key in values}
-        self.config.update(values, persist=False)
-        try:
+    def _apply_live_settings(self, changed: set[str]) -> None:
+        if "rotation" in changed:
+            self.display.set_rotation(self.config.rotation)
+        if "dark_mode" in changed:
+            self.display.set_night_mode(self.config.dark_mode)
+        if {"frontlight_enabled", "frontlight_brightness"} & changed:
             self.hal.set_frontlight(
                 self.config.get("frontlight_enabled"),
                 self.config.get("frontlight_brightness"),
             )
+
+    def _save_live_settings(self, values: dict, previous: dict) -> None:
+        self.config.update(values, persist=False)
+        changed = {key for key, old in previous.items() if self.config.get(key) != old}
+        if not changed:
+            return
+        try:
+            self._apply_live_settings(changed)
             self.config.save()
-        except OSError:
+        except Exception as error:
             self.config.update(previous, persist=False)
             try:
-                self.hal.set_frontlight(
-                    self.config.get("frontlight_enabled"),
-                    self.config.get("frontlight_brightness"),
-                )
-            except OSError:
-                LOGGER.exception("Could not restore the previous frontlight setting")
-            raise
+                self._apply_live_settings(changed)
+            except Exception:
+                LOGGER.exception("Could not restore the previous display settings")
+            raise OSError(str(error)) from error
 
     def restoreFrontlight(self) -> bool:
         if not self._device_status.frontlight_available:
@@ -556,8 +564,11 @@ class KtrmnlController(QObject):
         if self.translator is not None:
             self.translator.setLanguage(self.config.language, persist=False)
         self.content.reloadConfig(clear_image=True)
-        self._apply_rotation(self.config.rotation)
-        self._apply_dark_mode(self.config.dark_mode)
+        for key in ("rotation", "dark_mode"):
+            try:
+                self._apply_live_settings({key})
+            except Exception as error:
+                self.content.setExternalStatus(f"{key}: {error}", "error")
         self.restoreFrontlight()
         self.rotationChanged.emit()
         self.darkModeChanged.emit()
@@ -567,14 +578,6 @@ class KtrmnlController(QObject):
         self._set_first_run(True)
         QTimer.singleShot(0, self.requestTransitionRefresh)
         return True
-
-    def _apply_dark_mode(self, enabled: bool) -> bool:
-        try:
-            self.display.set_night_mode(bool(enabled))
-            return True
-        except Exception as error:
-            self.content.setExternalStatus("Dark mode error: " + str(error), "error")
-            return False
 
     @pyqtSlot()
     def toggleDarkMode(self) -> None:
@@ -587,14 +590,6 @@ class KtrmnlController(QObject):
             self.refreshDeviceStatus()
         except Exception as error:
             self.content.setExternalStatus("Wi-Fi error: " + str(error), "error")
-
-    def _apply_rotation(self, rotation: int) -> bool:
-        try:
-            self.display.set_rotation(rotation)
-            return True
-        except Exception as error:
-            self.content.setExternalStatus("Rotation error: " + str(error), "error")
-            return False
 
     def _content_image_changed(self) -> None:
         interval = self.config.get("full_refresh_interval")
