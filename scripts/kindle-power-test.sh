@@ -30,6 +30,7 @@ HELP
     *) echo 'Use --help for instructions.' >&2; exit 2 ;;
 esac
 exec /var/run/eink-sdk/usr/bin/python3 - "$2" <<'PYTHON'
+from contextlib import contextmanager
 import csv
 import fcntl
 import json
@@ -195,35 +196,15 @@ def active_sdk_apps():
     return found
 
 
-def interrupted(signum, frame):
-    raise RuntimeError(f"Interrupted by signal {signum}")
-
-
-for sig in (signal.SIGTERM, signal.SIGINT):
-    signal.signal(sig, interrupted)
-
-original = None
-device = None
-retained = False
-rows = []
-failure = None
-try:
-    from ereader_hal import Device
-
+def check_stock_ui():
     apps = active_sdk_apps()
     if apps:
         raise RuntimeError(f"Exit ktrmnl and k2 first (running PIDs: {apps}).")
     if get(POWERD, "state") != "active" or int(get(POWERD, "preventScreenSaver")):
         raise RuntimeError("Start from the active stock UI with no screensaver inhibitor.")
-    device = Device()
-    if device.get_battery().percent < 20:
-        raise RuntimeError("Charge above 20% before testing.")
-    original = {"light": int(get(POWERD, "flIntensity")),
-                "wifi": int(get(WIFID, "enable")),
-                "wireless": int(get(CMD, "wirelessEnable")),
-                "prevent": int(get(POWERD, "preventScreenSaver"))}
-    (RUN / "original-state.json").write_text(json.dumps(original, indent=2) + "\n")
-    snapshot("initial")
+
+
+def wait_for_usb_disconnect():
     status("WAITING: disconnect USB within 3 minutes. Leave the reader untouched.")
     deadline = time.monotonic() + 180
     while connected_power():
@@ -231,117 +212,87 @@ try:
             raise RuntimeError("USB remained connected; no tests performed.")
         time.sleep(2)
     time.sleep(10)
-    device.retain_display()
-    retained = True
 
-    for name, verify, radio_off in (
-        ("hal_app_sequence", False, False),
-        ("hal_verified_light_off", True, False),
-        ("hal_verified_light_wifi_disabled", True, True),
-    ):
-        status(f"RUNNING: {name}; {SECONDS}s requested sleep. Do not touch the reader.")
-        if radio_off:
-            device.set_wifi(False)
-        else:
-            put(CMD, "wirelessEnable", original["wireless"])
-            put(WIFID, "enable", original["wifi"])
+
+def sleep_interval(start, end):
+    elapsed = end["boottime"] - start["boottime"]
+    awake = end["monotonic"] - start["monotonic"]
+    return elapsed, max(0, elapsed - awake)
+
+
+def record_phase(rows, name, elapsed, asleep, valid, result):
+    row = {"phase": name, "requested_s": SECONDS,
+           "elapsed_s": round(elapsed, 3), "sleep_gap_s": round(asleep, 3),
+           "valid": valid, "result": json.dumps(result)}
+    rows.append(row)
+    log("phase_complete", **row)
+
+
+def measure_hal_phase(device, original, name, verify, radio_off, rows):
+    status(f"RUNNING: {name}; {SECONDS}s requested sleep. Do not touch the reader.")
+    if radio_off:
+        device.set_wifi(False)
+    else:
+        put(CMD, "wirelessEnable", original["wireless"])
+        put(WIFID, "enable", original["wifi"])
+    put(POWERD, "flIntensity", original["light"])
+    time.sleep(35)  # Let the gauge and restored hardware settle while awake.
+    check_unplugged()
+    snapshot(name + "-before")
+    start = clocks()
+    result = {}
+    try:
+        log("suspend_call", phase=name, light_before=light_state(), seconds=SECONDS)
+        device.set_frontlight(False)
+        if verify:
+            verify_light_off()
+        if radio_off and (int(get(WIFID, "enable")) != 0 or
+                          int(get(CMD, "wirelessEnable")) != 0):
+            raise RuntimeError("Wi-Fi disable request was not applied.")
+        # No retry here: EBUSY and an early wake are diagnostic results.
+        device.suspend_for(SECONDS)
+        result = {"hal_slept_ms": device.get_last_sleep_ms(),
+                  "hal_sleep_gap_ms": device.get_last_sleep_gap_ms(),
+                  "wake_reason": device.get_last_wake().reason.name}
+    except OSError as exc:
+        result = {"error": str(exc), "errno": exc.errno}
+    finally:
+        end = clocks()
+        log("suspend_return", phase=name, result=result, start=start, end=end)
+        snapshot(name + "-wake")
         put(POWERD, "flIntensity", original["light"])
-        time.sleep(35)  # Let the gauge and restored hardware settle while awake.
-        check_unplugged()
-        before = snapshot(name + "-before")
-        start = clocks()
-        result = {}
-        try:
-            log("suspend_call", phase=name, light_before=light_state(), seconds=SECONDS)
-            device.set_frontlight(False)
-            if verify:
-                verify_light_off()
-            if radio_off and (int(get(WIFID, "enable")) != 0 or
-                              int(get(CMD, "wirelessEnable")) != 0):
-                raise RuntimeError("Wi-Fi disable request was not applied.")
-            # No retry here: EBUSY and an early wake are diagnostic results.
-            device.suspend_for(SECONDS)
-            result = {"hal_slept_ms": device.get_last_sleep_ms(),
-                      "hal_sleep_gap_ms": device.get_last_sleep_gap_ms(),
-                      "wake_reason": device.get_last_wake().reason.name}
-        except OSError as exc:
-            result = {"error": str(exc), "errno": exc.errno}
-        finally:
-            end = clocks()
-            log("suspend_return", phase=name, result=result, start=start, end=end)
-            snapshot(name + "-wake")
-            put(POWERD, "flIntensity", original["light"])
-        check_unplugged()
-        time.sleep(35)  # Capture a fresh post-wake fuel-gauge kernel sample.
-        after = snapshot(name + "-after")
-        elapsed = end["boottime"] - start["boottime"]
-        asleep = max(0, elapsed - (end["monotonic"] - start["monotonic"]))
-        rows.append({"phase": name, "requested_s": SECONDS,
-                     "elapsed_s": round(elapsed, 3), "sleep_gap_s": round(asleep, 3),
-                     "valid": "error" not in result and asleep >= SECONDS * .8,
-                     "result": json.dumps(result)})
-        log("phase_complete", **rows[-1])
-        if "error" in result or asleep < SECONDS * .8:
-            log("invalid_comparison", phase=name,
-                reason="Suspend refused or woke early; do not compare this as a full sleep.")
+    check_unplugged()
+    time.sleep(35)  # Capture a fresh post-wake fuel-gauge kernel sample.
+    snapshot(name + "-after")
+    elapsed, asleep = sleep_interval(start, end)
+    valid = "error" not in result and asleep >= SECONDS * .8
+    record_phase(rows, name, elapsed, asleep, valid, result)
+    if not valid:
+        log("invalid_comparison", phase=name,
+            reason="Suspend refused or woke early; do not compare this as a full sleep.")
 
-    name = "stock_powerd"
+
+def prepare_stock_phase(original):
     status("RUNNING: stock_powerd; expected automatic wake after 5 minutes asleep. "
            "If this phase has not returned after 8 minutes, press Power once.")
     put(CMD, "wirelessEnable", original["wireless"])
     put(WIFID, "enable", original["wifi"])
     time.sleep(35)
     check_unplugged()
-    snapshot(name + "-before")
+    snapshot("stock_powerd-before")
+
+
+@contextmanager
+def stock_events():
     # powerd accepts rtcWakeup during readyToSuspend, not while active.
     # Subscribe before requesting the screensaver; let powerd own its RTC.
-    listener = subprocess.Popen(
-        ["lipc-wait-event", "-m", POWERD, "readyToSuspend,wakeupFromSuspend"],
-        env=STOCK_ENV, stdout=subprocess.PIPE, stderr=(RUN / "stock-events.stderr").open("w"))
-    os.set_blocking(listener.stdout.fileno(), False)
-    stock_start = clocks()
-    armed = False
+    with (RUN / "stock-events.stderr").open("w") as errors:
+        listener = subprocess.Popen(
+            ["lipc-wait-event", "-m", POWERD, "readyToSuspend,wakeupFromSuspend"],
+            env=STOCK_ENV, stdout=subprocess.PIPE, stderr=errors)
     try:
-        time.sleep(1)
-        if listener.poll() is not None:
-            raise RuntimeError("Stock event subscription failed.")
-        put(POWERD, "touchScreenSaverTimeout", 1)
-        device.release_display()
-        retained = False
-        put(POWERD, "powerButton", 1)
-        pending = b""
-        while True:
-            now = clocks()
-            elapsed = now["boottime"] - stock_start["boottime"]
-            asleep = max(0, elapsed - (now["monotonic"] - stock_start["monotonic"]))
-            if asleep > 2:
-                break
-            check_unplugged()
-            # This bounds awake observation only; Python cannot enforce a
-            # deadline while suspended if the stock wake alarm was not armed.
-            if elapsed > SECONDS + 180 or (not armed and elapsed > 120):
-                raise RuntimeError("Stock sleep did not occur within its observation window.")
-            if listener.poll() is not None:
-                raise RuntimeError("Stock event listener exited before sleep.")
-            readable, _, _ = select.select([listener.stdout], [], [], 1)
-            if readable:
-                pending += os.read(listener.stdout.fileno(), 8192)
-                while b"\n" in pending:
-                    line, pending = pending.split(b"\n", 1)
-                    event = line.decode(errors="replace")
-                    log("powerd_event", value=event)
-                    if "readyToSuspend" in event and not armed:
-                        put(POWERD, "rtcWakeup", SECONDS)
-                        armed = True
-                        log("stock_alarm_requested", seconds=SECONDS)
-        log("stock_return", elapsed_s=elapsed, sleep_gap_s=asleep, alarm_requested=armed)
-        snapshot(name + "-wake")
-        rows.append({"phase": name, "requested_s": SECONDS,
-                     "elapsed_s": round(elapsed, 3), "sleep_gap_s": round(asleep, 3),
-                     "valid": armed and asleep >= SECONDS * .8,
-                     "result": json.dumps({"stock_alarm_requested": armed,
-                                           "full_interval": asleep >= SECONDS * .8})})
-        log("phase_complete", **rows[-1])
+        os.set_blocking(listener.stdout.fileno(), False)
+        yield listener
     finally:
         listener.terminate()
         try:
@@ -349,18 +300,49 @@ try:
         except subprocess.TimeoutExpired:
             listener.kill()
             listener.wait()
+        listener.stdout.close()
         # Never clear sysfs RTC here: powerd may have alarms from other clients.
         # An interrupted stock phase can leave its one-shot wake pending.
         put(POWERD, "wakeUp", 1)
-    device.retain_display()
-    retained = True
-    check_unplugged()
-    time.sleep(35)
-    snapshot(name + "-after")
-except BaseException as exc:
-    failure = str(exc)
-    log("failure", error=failure, traceback=traceback.format_exc())
-finally:
+
+
+def observe_stock_wake(listener, stock_start):
+    armed = False
+    pending = b""
+    while True:
+        elapsed, asleep = sleep_interval(stock_start, clocks())
+        if asleep > 2:
+            return elapsed, asleep, armed
+        check_unplugged()
+        # This bounds awake observation only; Python cannot enforce a
+        # deadline while suspended if the stock wake alarm was not armed.
+        if elapsed > SECONDS + 180 or (not armed and elapsed > 120):
+            raise RuntimeError("Stock sleep did not occur within its observation window.")
+        if listener.poll() is not None:
+            raise RuntimeError("Stock event listener exited before sleep.")
+        readable, _, _ = select.select([listener.stdout], [], [], 1)
+        if not readable:
+            continue
+        pending += os.read(listener.stdout.fileno(), 8192)
+        *lines, pending = pending.split(b"\n")
+        for line in lines:
+            event = line.decode(errors="replace")
+            log("powerd_event", value=event)
+            if "readyToSuspend" in event and not armed:
+                put(POWERD, "rtcWakeup", SECONDS)
+                armed = True
+                log("stock_alarm_requested", seconds=SECONDS)
+
+
+def record_stock_wake(rows, elapsed, asleep, armed):
+    log("stock_return", elapsed_s=elapsed, sleep_gap_s=asleep, alarm_requested=armed)
+    snapshot("stock_powerd-wake")
+    full_interval = asleep >= SECONDS * .8
+    record_phase(rows, "stock_powerd", elapsed, asleep, armed and full_interval,
+                 {"stock_alarm_requested": armed, "full_interval": full_interval})
+
+
+def restore_settings(device, retained, original):
     # Restore each setting independently, even if another restoration fails.
     restore_errors = []
     if device is not None:
@@ -384,6 +366,67 @@ finally:
             snapshot("restored")
         except Exception as exc:
             restore_errors.append(f"Final snapshot: {exc}")
+    return restore_errors
+
+
+def interrupted(signum, frame):
+    raise RuntimeError(f"Interrupted by signal {signum}")
+
+
+for sig in (signal.SIGTERM, signal.SIGINT):
+    signal.signal(sig, interrupted)
+
+original = None
+device = None
+retained = False
+rows = []
+failure = None
+try:
+    from ereader_hal import Device
+
+    check_stock_ui()
+    device = Device()
+    if device.get_battery().percent < 20:
+        raise RuntimeError("Charge above 20% before testing.")
+    original = {"light": int(get(POWERD, "flIntensity")),
+                "wifi": int(get(WIFID, "enable")),
+                "wireless": int(get(CMD, "wirelessEnable")),
+                "prevent": int(get(POWERD, "preventScreenSaver"))}
+    (RUN / "original-state.json").write_text(json.dumps(original, indent=2) + "\n")
+    snapshot("initial")
+    wait_for_usb_disconnect()
+    device.retain_display()
+    retained = True
+
+    for name, verify, radio_off in (
+        ("hal_app_sequence", False, False),
+        ("hal_verified_light_off", True, False),
+        ("hal_verified_light_wifi_disabled", True, True),
+    ):
+        measure_hal_phase(device, original, name, verify, radio_off, rows)
+
+    prepare_stock_phase(original)
+    with stock_events() as listener:
+        stock_start = clocks()
+        time.sleep(1)
+        if listener.poll() is not None:
+            raise RuntimeError("Stock event subscription failed.")
+        put(POWERD, "touchScreenSaverTimeout", 1)
+        device.release_display()
+        retained = False
+        put(POWERD, "powerButton", 1)
+        elapsed, asleep, armed = observe_stock_wake(listener, stock_start)
+        record_stock_wake(rows, elapsed, asleep, armed)
+    device.retain_display()
+    retained = True
+    check_unplugged()
+    time.sleep(35)
+    snapshot("stock_powerd-after")
+except BaseException as exc:
+    failure = str(exc)
+    log("failure", error=failure, traceback=traceback.format_exc())
+finally:
+    restore_errors = restore_settings(device, retained, original)
     with (RUN / "summary.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=("phase", "requested_s", "elapsed_s",
                                                    "sleep_gap_s", "valid", "result"))
