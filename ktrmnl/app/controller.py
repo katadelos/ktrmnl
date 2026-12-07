@@ -25,6 +25,16 @@ from ktrmnl.content.controller import ContentController
 LOGGER = logging.getLogger("ktrmnl.controller")
 
 
+CREDENTIAL_KEYS = {"base_url", "api_key", "friendly_id"}
+CONTENT_KEYS = CREDENTIAL_KEYS | {
+    "content_source",
+    "retry_interval",
+    "local_image_dir",
+    "local_image_shuffle",
+    "local_image_refresh_rate",
+}
+
+
 class UiState(Enum):
     CONTENT = "content"
     MENU = "menu"
@@ -310,43 +320,53 @@ class KtrmnlController(QObject):
 
     @pyqtSlot(str, "QVariant", result=bool)
     def applySetting(self, item_id: str, value: object) -> bool:
-        spec = SETTING_SPECS.get(str(item_id))
-        if not spec:
-            self._set_setting_error("This setting is not editable.")
+        try:
+            key = self._menu.editable_key(item_id, value)
+            values = self._setting_values(item_id, key, value)
+        except ValueError as error:
+            self._set_setting_error(str(error))
             return False
-        if not self._menu.available(str(item_id)):
-            self._set_setting_error(self._menu.unavailable_error(str(item_id)))
-            return False
-        if spec["kind"] == "number":
-            error = self._menu.numeric_error(spec, value)
-            if error:
-                self._set_setting_error(error)
-                return False
-        key = str(spec["key"])
-        if item_id == "setting-service":
-            if value not in {"", TRMNL_URL}:
-                return False
-            if self.config.hosted_trmnl == (value == TRMNL_URL):
-                return True
-        if item_id == "setting-device-id":
-            value = str(value).strip()
-            if not self._check_device_id(value):
-                return False
-            value = value.upper()
-        values = {key: value}
-        if key == "base_url":
-            try:
-                values[key] = validate_base_url(value)
-            except ValueError as error:
-                self._set_setting_error(str(error))
-                return False
-            if values[key] != self.config.base_url:
-                values.update(api_key="", friendly_id="")
-        elif key == "friendly_id":
-            values["api_key"] = ""
-        elif key == "api_key":
-            values["friendly_id"] = ""
         return self._apply_config_values(values)
+
+    def _setting_values(self, item_id: str, key: str, value: object) -> dict:
+        if item_id == "setting-service":
+            if value not in ("", TRMNL_URL):
+                raise ValueError("Unknown TRMNL service.")
+            if self.config.hosted_trmnl == (value == TRMNL_URL):
+                return {}
+        if key == "base_url":
+            return self._service_changes(validate_base_url(value))
+        if key == "friendly_id":
+            return self._service_changes(
+                self.config.base_url, friendly_id=self._device_id(value)
+            )
+        if key == "api_key":
+            return self._service_changes(
+                self.config.base_url, api_key=str(value or "").strip()
+            )
+        return {key: value}
+
+    def _service_changes(
+        self,
+        url: str,
+        *,
+        friendly_id: Optional[str] = None,
+        api_key: Optional[str] = None,
+    ) -> dict:
+        if url != self.config.base_url:
+            return {
+                "base_url": url,
+                "friendly_id": friendly_id or "",
+                "api_key": api_key or "",
+            }
+        if (
+            friendly_id is not None
+            and friendly_id.casefold() != self.config.friendly_id.casefold()
+        ):
+            return {"friendly_id": friendly_id, "api_key": ""}
+        if api_key is not None and api_key != self.config.api_key:
+            return {"api_key": api_key, "friendly_id": ""}
+        return {}
 
     @pyqtSlot(str, result=bool)
     def toggleSetting(self, item_id: str) -> bool:
@@ -357,26 +377,15 @@ class KtrmnlController(QObject):
         key = str(spec["key"])
         return self.applySetting(str(item_id), not bool(self.config.get(key)))
 
-    def _apply_config_values(
-        self, values: object, *, reload_content: bool = True
-    ) -> bool:
-        """Persist and publish one validated configuration transaction."""
-
-        if not isinstance(values, dict):
-            return False
-        values = {str(key): value for key, value in values.items()}
-        if any(
-            key in values and values[key] != self.config.get(key)
-            for key in ("base_url", "api_key", "friendly_id")
-        ):
-            values["identify_assigned"] = False
-        old_rotation = self.config.rotation
-        old_dark_mode = self.config.dark_mode
-        old_content_source = self.config.content_source
+    def _apply_config_values(self, values: dict) -> bool:
+        if not values:
+            self.clearSettingError()
+            return True
+        if CREDENTIAL_KEYS.intersection(values):
+            values = {**values, "identify_assigned": False}
+        previous = {key: self.config.get(key) for key in values}
         try:
-            if set(values).intersection(
-                {"frontlight_enabled", "frontlight_brightness"}
-            ):
+            if {"frontlight_enabled", "frontlight_brightness"}.intersection(values):
                 self._save_frontlight_settings(values)
             else:
                 self.config.update(values)
@@ -392,44 +401,33 @@ class KtrmnlController(QObject):
                 "Configuration could not be saved: " + str(error), "error"
             )
             return False
-        content_keys = set(values).difference(
-            {
-                "rotation",
-                "dark_mode",
-                "full_refresh_interval",
-                "frontlight_enabled",
-                "frontlight_brightness",
-                "qt_backend",
-                "sleep_between_refreshes",
-                "battery_low_threshold",
-                "device_name",
-            }
-        )
-        if "full_refresh_interval" in values:
+        changed = {key for key, old in previous.items() if self.config.get(key) != old}
+        self._settings_changed(changed)
+        self.clearSettingError()
+        return True
+
+    def _settings_changed(self, changed: set[str]) -> None:
+        if "full_refresh_interval" in changed:
             self._screen_changes = 0
-        if content_keys and reload_content:
-            self.content.reloadConfig(
-                clear_image=bool({"base_url", "api_key", "friendly_id"} & content_keys)
-            )
-        if self.config.rotation != old_rotation:
+        if CONTENT_KEYS & changed:
+            self.content.reloadConfig(clear_image=bool(CREDENTIAL_KEYS & changed))
+        else:
+            self.content.setExternalStatus("Configuration updated.")
+        if "rotation" in changed:
             self._apply_rotation(self.config.rotation)
             self.rotationChanged.emit()
-        if self.config.dark_mode != old_dark_mode:
+        if "dark_mode" in changed:
             self._apply_dark_mode(self.config.dark_mode)
             self.darkModeChanged.emit()
-        if "battery_low_threshold" in values:
+        if "battery_low_threshold" in changed:
             self._device_status.evaluate_battery()
             self.deviceChanged.emit()
-        if {"base_url", "friendly_id", "device_name"} & values.keys():
+        if changed & (CREDENTIAL_KEYS | {"device_name"}):
             self.configStateChanged.emit()
-        if not content_keys:
-            self.content.setExternalStatus("Configuration updated.")
         self.statusChanged.emit()
-        self._set_setting_error("")
         self.powerPolicyChanged.emit()
-        if self.config.content_source == old_content_source:
+        if "content_source" not in changed:
             self._refresh_menu()
-        return True
 
     def _save_frontlight_settings(self, values: Mapping[str, object]) -> None:
         previous = {key: self.config.get(key) for key in values}
@@ -465,16 +463,16 @@ class KtrmnlController(QObject):
             return False
         return True
 
-    def _check_device_id(self, value: str) -> bool:
-        if len(value) == 6 and value.isascii() and value.isalnum():
-            return True
-        self._set_setting_error(
+    def _device_id(self, value: object) -> str:
+        device_id = str(value).strip()
+        if len(device_id) == 6 and device_id.isascii() and device_id.isalnum():
+            return device_id.upper()
+        raise ValueError(
             self._t(
                 "service.invalid_id",
                 "Enter the six letters or digits of your TRMNL device ID.",
             )
         )
-        return False
 
     @pyqtSlot()
     def clearSettingError(self) -> None:
@@ -502,13 +500,12 @@ class KtrmnlController(QObject):
     def finishServiceSetup(self, service: str, url: str, credential: str) -> bool:
         credential = credential.strip()
         if service == "hosted":
-            if not self._check_device_id(credential):
+            try:
+                device_id = self._device_id(credential)
+            except ValueError as error:
+                self._set_setting_error(str(error))
                 return False
-            connection = {
-                "base_url": TRMNL_URL,
-                "friendly_id": credential.upper(),
-                "api_key": "",
-            }
+            connection = self._service_changes(TRMNL_URL, friendly_id=device_id)
         elif service == "byos":
             url = self.setupByosUrl(url)
             if not url:
@@ -518,7 +515,7 @@ class KtrmnlController(QObject):
                     self._t("keyboard.enter_api_token", "Enter an API token.")
                 )
                 return False
-            connection = {"base_url": url, "friendly_id": "", "api_key": credential}
+            connection = self._service_changes(url, api_key=credential)
         else:
             return False
         if not self._apply_config_values(

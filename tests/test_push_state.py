@@ -1234,6 +1234,47 @@ class PushStateTests(unittest.TestCase):
                 ["show-trmnl-id"],
             )
 
+    def test_hosted_pairing_survives_saving_the_same_device_id(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = KtrmnlConfig(root / "config.json")
+            config.update(
+                {
+                    "friendly_id": "AbC123",
+                    "api_key": "paired",
+                    "identify_assigned": True,
+                }
+            )
+            device, wifi, network = _Device(), _Wifi(), _DeferredNetwork()
+            network.provision = Mock()
+            content = ContentController(
+                config, device, wifi=wifi, network_client=network
+            )
+            controller = KtrmnlController(
+                config,
+                device,
+                wifi,
+                content,
+                _Display(),
+                Path(__file__).resolve().parents[1] / "menu.json",
+            )
+            self.addCleanup(controller.close)
+            self.assertTrue(controller.applySetting("setting-device-id", " abc123 "))
+            self.assertTrue(controller.finishServiceSetup("hosted", "", "ABC123"))
+            saved = KtrmnlConfig(config.path)
+            self.assertEqual(saved.api_key, "paired")
+            self.assertEqual(saved.friendly_id, "AbC123")
+            self.assertTrue(saved.get("identify_assigned"))
+            self.assertEqual(len(network.requests), 1)
+            network.provision.assert_not_called()
+
+            self.assertTrue(controller.applySetting("setting-device-id", "new456"))
+            saved = KtrmnlConfig(config.path)
+            self.assertEqual(saved.friendly_id, "NEW456")
+            self.assertEqual(saved.api_key, "")
+            self.assertFalse(saved.get("identify_assigned"))
+            network.provision.assert_called_once()
+
     def test_dashboard_name_changes_without_modifying_firmware_network(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -290,6 +290,18 @@ class SettingsMenu:
             "maximum": self._number_text(spec["maximum"]),
         }
 
+    def editable_key(self, item_id: str, value: object) -> str:
+        spec = SETTING_SPECS.get(item_id)
+        if not spec:
+            raise ValueError("This setting is not editable.")
+        if not self.available(item_id):
+            raise ValueError(self.unavailable_error(item_id))
+        if spec["kind"] == "number":
+            error = self.numeric_error(spec, value)
+            if error:
+                raise ValueError(error)
+        return spec["key"]
+
     def numeric_error(self, spec: Mapping[str, object], value: object) -> str:
         try:
             number = int(value)
