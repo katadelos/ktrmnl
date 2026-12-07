@@ -8,6 +8,7 @@ from typing import Dict, Mapping, Optional
 from PyQt5.QtCore import QLocale
 
 from ktrmnl.config.defaults import TRMNL_URL, ContentMode
+from ktrmnl.config.validation import NUMBER_SETTINGS, NumberSettingError
 
 SETTING_SPECS: Dict[str, Dict[str, object]] = {
     "setting-content-source": {
@@ -79,9 +80,6 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
         "kind": "number",
         "editorTitleKey": "editor.local_refresh",
         "editorTitle": "Refresh interval",
-        "minimum": 1,
-        "maximum": 86400,
-        "unit": "seconds",
         "source": ContentMode.LOCAL_IMAGES,
     },
     "setting-local-shuffle": {
@@ -99,18 +97,12 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
     "setting-full-refresh-interval": {
         "key": "full_refresh_interval",
         "kind": "number",
-        "minimum": 0,
-        "maximum": 2147483647,
-        "unit": "",
     },
     "setting-dark-mode": {"key": "dark_mode", "kind": "toggle"},
     "setting-frontlight": {"key": "frontlight_enabled", "kind": "toggle"},
     "setting-frontlight-brightness": {
         "key": "frontlight_brightness",
         "kind": "number",
-        "minimum": 1,
-        "maximum": 100,
-        "unit": "%",
     },
     "setting-qt-backend": {
         "key": "qt_backend",
@@ -133,18 +125,12 @@ SETTING_SPECS: Dict[str, Dict[str, object]] = {
     "setting-retry-interval": {
         "key": "retry_interval",
         "kind": "number",
-        "minimum": 5,
-        "maximum": 86400,
-        "unit": "seconds",
     },
     "setting-battery-threshold": {
         "key": "battery_low_threshold",
         "kind": "number",
         "editorTitleKey": "editor.battery_threshold",
         "editorTitle": "Battery warning",
-        "minimum": 1,
-        "maximum": 100,
-        "unit": "%",
     },
     "setting-device-name": {"key": "device_name", "kind": "text"},
 }
@@ -268,48 +254,42 @@ class SettingsMenu:
     def _number_text(self, value: object) -> str:
         return QLocale(self.config.language).toString(int(value))
 
-    def _number_bounds(self, spec: Mapping[str, object]) -> Dict[str, str]:
+    def _number_bounds(self, key: str) -> Dict[str, str]:
+        limits = NUMBER_SETTINGS[key]
         return {
-            "minimum": self._number_text(spec["minimum"]),
-            "maximum": self._number_text(spec["maximum"]),
+            "minimum": self._number_text(limits.minimum),
+            "maximum": self._number_text(limits.maximum),
         }
 
-    def editable_key(self, item_id: str, value: object) -> str:
+    def editable_key(self, item_id: str) -> str:
         spec = SETTING_SPECS.get(item_id)
         if not spec:
             raise ValueError("This setting is not editable.")
         reason = self._unavailable_reason(item_id)
         if reason:
             raise ValueError(reason)
-        if spec["kind"] == "number":
-            error = self.numeric_error(spec, value)
-            if error:
-                raise ValueError(error)
         return spec["key"]
 
-    def numeric_error(self, spec: Mapping[str, object], value: object) -> str:
-        try:
-            number = int(value)
-        except (TypeError, ValueError, OverflowError):
+    def numeric_error(self, error: NumberSettingError) -> str:
+        if not error.out_of_range:
             return self._t("validation.whole_number", "Enter a whole number.")
-        if int(spec["minimum"]) <= number <= int(spec["maximum"]):
-            return ""
-        if not spec["unit"]:
+        unit = NUMBER_SETTINGS[error.key].unit
+        if not unit:
             return self._t(
                 "editor.allowed_range",
                 "Allowed range: {minimum}–{maximum}.",
-                self._number_bounds(spec),
+                self._number_bounds(error.key),
             )
-        if spec["unit"] == "%":
+        if unit == "%":
             return self._t(
                 "validation.percent_range",
                 "Enter {minimum}–{maximum}%.",
-                self._number_bounds(spec),
+                self._number_bounds(error.key),
             )
         return self._t(
             "validation.seconds_range",
             "Enter {minimum}–{maximum} seconds.",
-            self._number_bounds(spec),
+            self._number_bounds(error.key),
         )
 
     def _setting_value(self, spec: Mapping[str, object]):
@@ -342,9 +322,10 @@ class SettingsMenu:
             )
         if key == "full_refresh_interval" and value == 0:
             return self._t("detail.never", "Never")
+        unit = ""
         if kind == "number":
             value = self._number_text(value)
-        unit = str(spec.get("unit") or "")
+            unit = NUMBER_SETTINGS[key].unit
         if unit == "%":
             return f"{value}%"
         if unit:
@@ -422,15 +403,17 @@ class SettingsMenu:
             else definition["label"]
         )
         if spec["kind"] == "number":
+            limits = NUMBER_SETTINGS[key]
+            definition.update(limits._asdict())
             definition["unitText"] = (
                 self._t("editor.unit_seconds", "seconds")
-                if spec["unit"] == "seconds"
-                else spec["unit"]
+                if limits.unit == "seconds"
+                else limits.unit
             )
             definition["rangeHint"] = self._t(
                 "editor.allowed_range",
                 "Allowed range: {minimum}–{maximum}.",
-                self._number_bounds(spec),
+                self._number_bounds(key),
             )
         if key == "full_refresh_interval":
             definition["rangeHint"] = self._t(

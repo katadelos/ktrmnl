@@ -19,7 +19,7 @@ from ktrmnl.app.refresh import DisplayRefresh
 from ktrmnl.app.status import DeviceStatus
 from ktrmnl.config.defaults import TRMNL_URL
 from ktrmnl.config.store import CREDENTIAL_KEYS, KtrmnlConfig
-from ktrmnl.config.validation import validate_base_url
+from ktrmnl.config.validation import NumberSettingError, validate_base_url
 from ktrmnl.content.controller import ContentController
 
 LOGGER = logging.getLogger("ktrmnl.controller")
@@ -318,7 +318,7 @@ class KtrmnlController(QObject):
     @pyqtSlot(str, "QVariant", result=bool)
     def applySetting(self, item_id: str, value: object) -> bool:
         try:
-            key = self._menu.editable_key(item_id, value)
+            key = self._menu.editable_key(item_id)
             values = self._setting_values(item_id, key, value)
         except ValueError as error:
             self._set_setting_error(str(error))
@@ -386,6 +386,9 @@ class KtrmnlController(QObject):
                 self._save_live_settings(values, previous)
             else:
                 self.config.update(values)
+        except NumberSettingError as error:
+            self._set_setting_error(self._menu.numeric_error(error))
+            return False
         except (KeyError, TypeError, ValueError) as error:
             self._set_setting_error(str(error))
             self.content.setExternalStatus(

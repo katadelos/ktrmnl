@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping
+from typing import Any, Dict, Mapping, NamedTuple
 from urllib.parse import urlsplit
 
 from ktrmnl.config.defaults import CONTENT_MODES, QT_BACKENDS, SUPPORTED_LANGUAGES
@@ -125,16 +125,6 @@ def _ui_profiles(value: Any) -> Dict[str, Dict[str, float]]:
     return profiles
 
 
-def _full_refresh_interval(value: Any) -> int:
-    try:
-        interval = int(str(value))
-    except ValueError as error:
-        raise ValueError("Full refresh interval must be a whole number") from error
-    if not 0 <= interval <= 2147483647:
-        raise ValueError("Full refresh interval must be between 0 and 2147483647")
-    return interval
-
-
 def _rotation(value: Any) -> int:
     try:
         rotation = int(value) % 360
@@ -145,12 +135,33 @@ def _rotation(value: Any) -> int:
     return rotation
 
 
-_INTEGER_BOUNDS = {
-    "local_image_refresh_rate": (1, 86400),
-    "retry_interval": (5, 86400),
-    "battery_low_threshold": (1, 100),
-    "frontlight_brightness": (1, 100),
+class NumberSetting(NamedTuple):
+    minimum: int
+    maximum: int
+    unit: str
+
+
+NUMBER_SETTINGS = {
+    "full_refresh_interval": NumberSetting(0, 2147483647, ""),
+    "local_image_refresh_rate": NumberSetting(1, 86400, "seconds"),
+    "retry_interval": NumberSetting(5, 86400, "seconds"),
+    "battery_low_threshold": NumberSetting(1, 100, "%"),
+    "frontlight_brightness": NumberSetting(1, 100, "%"),
 }
+
+
+class NumberSettingError(ValueError):
+    def __init__(self, key, *, out_of_range=False):
+        self.key = key
+        self.out_of_range = out_of_range
+        limits = NUMBER_SETTINGS[key]
+        detail = (
+            f"between {limits.minimum} and {limits.maximum}"
+            if out_of_range
+            else "a whole number"
+        )
+        super().__init__(f"{key} must be {detail}")
+
 
 _VALIDATORS = {
     "qt_backend": validate_qt_backend,
@@ -161,7 +172,6 @@ _VALIDATORS = {
     "language": _language,
     "ui_profiles": _ui_profiles,
     "content_source": validate_mode,
-    "full_refresh_interval": _full_refresh_interval,
     "rotation": _rotation,
     "dark_mode": bool,
     "frontlight_enabled": bool,
@@ -173,14 +183,16 @@ _VALIDATORS = {
 
 
 def validate_value(key: str, value: Any) -> Any:
-    if key in _INTEGER_BOUNDS:
-        minimum, maximum = _INTEGER_BOUNDS[key]
+    if key in NUMBER_SETTINGS:
+        limits = NUMBER_SETTINGS[key]
         try:
             number = int(value)
-        except (TypeError, ValueError) as error:
-            raise ValueError(f"{key} must be a number") from error
-        if not minimum <= number <= maximum:
-            raise ValueError(f"{key} must be between {minimum} and {maximum}")
+        except (TypeError, ValueError, OverflowError):
+            raise NumberSettingError(key) from None
+        if isinstance(value, bool) or (isinstance(value, float) and value != number):
+            raise NumberSettingError(key)
+        if not limits.minimum <= number <= limits.maximum:
+            raise NumberSettingError(key, out_of_range=True)
         return number
     validator = _VALIDATORS.get(key)
     return validator(value) if validator else value
