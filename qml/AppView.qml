@@ -153,27 +153,6 @@ FocusScope {
         }
     }
 
-    function handleLanguageAction(action) {
-        var count = translator.languages.length
-        if (count <= 0) return true
-        var column = Math.floor(languageIndex / 4)
-        var row = languageIndex % 4
-        if (action === "left") {
-            languageIndex = ((column + 2) % 3) * 4 + row
-        } else if (action === "right") {
-            languageIndex = ((column + 1) % 3) * 4 + row
-        } else if (action === "up") {
-            languageIndex = column * 4 + (row + 3) % 4
-        } else if (action === "down") {
-            languageIndex = column * 4 + (row + 1) % 4
-        } else if (action === "select") {
-            chooseLanguage(String(translator.languages[languageIndex].code))
-        } else if ((action === "back" || action === "menu") && !onboardingActive) {
-            backFromMenu()
-        }
-        return true
-    }
-
     function showFirstRunPreview() {
         syncLanguageIndex()
         showScreen(AppView.FirstLanguage)
@@ -399,23 +378,6 @@ FocusScope {
         else if (itemId === "back") backFromMenu()
     }
 
-    function menuItemSelectable(index) {
-        return index >= 0 && index < controller.menuItems.length
-            && String(controller.menuItems[index].kind || "") !== "info"
-    }
-
-    function moveMenuSelection(direction) {
-        var count = controller.menuItems.length
-        if (count <= 0) return
-        for (var offset = 1; offset <= count; offset++) {
-            var candidate = (menuIndex + direction * offset + count * offset) % count
-            if (menuItemSelectable(candidate)) {
-                menuIndex = candidate
-                return
-            }
-        }
-    }
-
     // Raw reader buttons are described in physical axes. Qt keyboard events
     // already describe the logical viewport and therefore bypass this mapping.
     function orientedAction(action) {
@@ -447,87 +409,23 @@ FocusScope {
             navigate(action)
     }
 
+    readonly property var pageForScreen: ({
+        [AppView.Content]: contentView, [AppView.Menu]: settingsMenu,
+        [AppView.Editor]: keyboardLayer, [AppView.Language]: languageSelection,
+        [AppView.FirstLanguage]: languageSelection, [AppView.Welcome]: welcomePage,
+        [AppView.ModeGuide]: modeGuide, [AppView.ServiceChoice]: serviceChoice,
+        [AppView.SetupDeviceId]: keyboardLayer, [AppView.SetupServerUrl]: keyboardLayer,
+        [AppView.SetupApiKey]: keyboardLayer, [AppView.TrmnlId]: identifierPage,
+        [AppView.WifiMac]: identifierPage, [AppView.WifiNetworks]: wifiPage,
+        [AppView.WifiPassword]: wifiPage, [AppView.WifiConnection]: wifiPage,
+        [AppView.Status]: statusPage
+    })
+
     function navigate(action) {
-        if (action === "up" || action === "down" || action === "left"
-                || action === "right" || action === "select" || action === "menu"
-                || action === "back" || action === "home" || action === "keyboard")
+        if (["up", "down", "left", "right", "select", "menu", "back", "home", "keyboard"].includes(action))
             theme.inputMode = Theme.Navigation
-
-        if (modeGuideActive) {
-            if (action === "select" || action === "right")
-                openServiceChoice()
-            return
-        }
-        if (screen === AppView.ServiceChoice) {
-            serviceChoice.handleAction(action)
-            return
-        }
-        if (identifierVisible) {
-            if (action === "select" || action === "right" || action === "back"
-                    || action === "left" || action === "menu")
-                backFromMenu()
-            return
-        }
-        if (appOverlay.length > 0) {
-            handleAppOverlayAction(action)
-            return
-        }
-        if (languageSelectionActive) {
-            handleLanguageAction(action)
-            return
-        }
-        if (welcomeActive) {
-            if (action === "select" || action === "right")
-                beginFirstRunSetup()
-            else if (action === "back" || action === "left" || action === "menu") {
-                showFirstRunPreview()
-            }
-            return
-        }
-
-        if (!menuOpen) {
-            if (contentView.handleAction(action)) return
-            if (action === "menu" || action === "select" || action === "home") openMenu("root")
-            else if (action === "next") contentModel.refresh()
-            return
-        }
-
-        if (textEditor) {
-            textEditor.handleKeyboardAction(action)
-            return
-        }
-        if (menuPage === "wifi" || menuPage === "wifi-connect") {
-            wifiPage.handleAction(action)
-            return
-        }
-
-        if (menuPage === "status") {
-            if (action === "up" || action === "down") statusPage.scroll(action === "up" ? -1 : 1)
-            else if (action === "select" || action === "right" || action === "back" || action === "left" || action === "menu") backFromMenu()
-            return
-        }
-
-        var menuItemCount = controller.menuItems.length
-        if (action === "up" && menuItemCount > 0)
-            moveMenuSelection(-1)
-        else if (action === "down" && menuItemCount > 0)
-            moveMenuSelection(1)
-        else if (action === "select" || action === "right") {
-            if (menuItemSelectable(menuIndex)) {
-                var selectedItem = controller.menuItems[menuIndex]
-                if (String(selectedItem.kind || "") === "choice")
-                    cycleChoice(String(selectedItem.id), 1)
-                else
-                    activate(String(selectedItem.id))
-            }
-        } else if (action === "left") {
-            if (menuIndex >= 0 && menuIndex < controller.menuItems.length
-                    && String(controller.menuItems[menuIndex].kind || "") === "choice")
-                cycleChoice(String(controller.menuItems[menuIndex].id), -1)
-            else
-                backFromMenu()
-        } else if (action === "back" || action === "menu") backFromMenu()
-        else if (action === "home") closeMenu()
+        if (overlay !== AppView.NoOverlay) handleAppOverlayAction(action)
+        else pageForScreen[screen].handleAction(action)
     }
 
     Component.onCompleted: {
@@ -576,13 +474,6 @@ FocusScope {
 
     Connections {
         target: root.controller
-        function onMenuItemsChanged() {
-            var lastIndex = root.controller.menuItems.length - 1
-            root.menuIndex = Math.max(0, Math.min(root.menuIndex, lastIndex))
-            if (!root.menuItemSelectable(root.menuIndex))
-                root.moveMenuSelection(1)
-        }
-
         function onBatteryAlertChanged() {
             if (root.lifecycle === AppView.Ready)
                 Qt.callLater(root.controller.requestTransitionRefresh)
@@ -595,6 +486,7 @@ FocusScope {
     }
 
     LanguageSelection {
+        id: languageSelection
         anchors.fill: parent
         visible: root.languageSelectionActive
         z: 45
@@ -610,15 +502,18 @@ FocusScope {
     }
 
     FirstRunWelcome {
+        id: welcomePage
         anchors.fill: parent
         visible: root.welcomeActive
         z: 45
         theme: theme
         translator: root.translator
         onBeginRequested: root.beginFirstRunSetup()
+        onBackRequested: root.showFirstRunPreview()
     }
 
     ModeGuidePage {
+        id: modeGuide
         anchors.fill: parent
         visible: root.modeGuideActive
         z: 45
@@ -640,6 +535,7 @@ FocusScope {
     }
 
     DeviceIdentifierPage {
+        id: identifierPage
         anchors.fill: parent
         visible: root.identifierVisible
         z: 45
@@ -673,8 +569,8 @@ FocusScope {
         deviceId: root.controller.friendlyId
         wifiMac: root.controller.wifiMac
         wifiConnected: Boolean(root.wifiBackend && root.wifiBackend.connected)
-        onMenuRequested: {
-            theme.inputMode = Theme.Touch
+        onMenuRequested: function(touch) {
+            if (touch) theme.inputMode = Theme.Touch
             root.openMenu("root")
         }
         onAdvanceRequested: {
@@ -691,6 +587,7 @@ FocusScope {
     }
 
     MenuPage {
+        id: settingsMenu
         anchors.fill: parent
         visible: root.menuOpen
                  && (root.menuPage === "start" || root.menuPage === "root"
@@ -709,6 +606,8 @@ FocusScope {
         selectedIndex: root.menuIndex
         onSelectionRequested: function(index) { root.menuIndex = index }
         onActivated: function(itemId) { root.activate(itemId) }
+        onCloseRequested: root.closeMenu()
+        onCycleRequested: function(itemId, direction) { root.cycleChoice(itemId, direction) }
         onChoiceRequested: function(itemId, value) { root.applyChoice(itemId, value) }
         onBackRequested: root.backFromMenu()
     }

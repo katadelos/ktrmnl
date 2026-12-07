@@ -64,10 +64,8 @@ Rectangle {
         })
     }
     function dismissKeyboard() { navigation.focusActions() }
-    function handleKeyboardAction(action) {
-        return navigation.handleAction(action)
-    }
     function handleAction(action) {
+        if (page === "wifi-password") return navigation.handleAction(action)
         if (page === "wifi-connect") {
             if (action === "select" || action === "right") {
                 if (!activateConnectionAction()) backRequested()

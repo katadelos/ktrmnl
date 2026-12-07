@@ -10,6 +10,11 @@ Rectangle {
         ? String(translator.language) : "en"
     signal backRequested()
 
+    function handleAction(action) {
+        if (action === "up" || action === "down") scroll(action === "up" ? -1 : 1)
+        else if (["select", "right", "back", "left", "menu"].includes(action)) backRequested()
+    }
+
     function scroll(direction) {
         statusList.contentY = Math.max(0, Math.min(
             statusList.contentHeight - statusList.height,

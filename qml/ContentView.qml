@@ -26,7 +26,7 @@ Rectangle {
     readonly property string secondaryAction: screen.secondary || ""
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
-    signal menuRequested()
+    signal menuRequested(bool touch)
     signal advanceRequested()
     signal contentSettingsRequested()
     signal imageFolderRequested()
@@ -85,7 +85,12 @@ Rectangle {
     }
 
     function handleAction(action) {
-        if (displayImage.visible) return false
+        if (!displayImage.visible && handleRecoveryAction(action)) return
+        if (["menu", "select", "home"].includes(action)) menuRequested(false)
+        else if (action === "next") retryRequested()
+    }
+
+    function handleRecoveryAction(action) {
         if (action === "left" || action === "up") selectedAction = ContentView.Secondary
         else if (action === "right" || action === "down") selectedAction = ContentView.Primary
         else if (action === "select") {
@@ -101,7 +106,7 @@ Rectangle {
         anchors.fill: parent
         onClicked: {
             if (root.showingIdentify && displayImage.visible) root.advanceRequested()
-            else root.menuRequested()
+            else root.menuRequested(true)
         }
     }
 

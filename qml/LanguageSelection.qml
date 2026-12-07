@@ -24,6 +24,26 @@ Rectangle {
         return translator.text(String(key))
     }
 
+    function handleAction(action) {
+        var count = languageCount
+        if (count <= 0) return
+        var column = Math.floor(selectedIndex / 4)
+        var row = selectedIndex % 4
+        if (action === "left") {
+            selectionRequested(((column + 2) % 3) * 4 + row)
+        } else if (action === "right") {
+            selectionRequested(((column + 1) % 3) * 4 + row)
+        } else if (action === "up") {
+            selectionRequested(column * 4 + (row + 3) % 4)
+        } else if (action === "down") {
+            selectionRequested(column * 4 + (row + 1) % 4)
+        } else if (action === "select") {
+            languageRequested(previewLanguage)
+        } else if ((action === "back" || action === "menu") && !onboarding) {
+            backRequested()
+        }
+    }
+
     PageHeader {
         id: header
         anchors.left: parent.left

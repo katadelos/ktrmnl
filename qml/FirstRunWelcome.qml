@@ -7,6 +7,13 @@ Rectangle {
     property var translator
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
+    signal backRequested()
+
+    function handleAction(action) {
+        if (action === "select" || action === "right") beginRequested()
+        else if (["back", "left", "menu"].includes(action)) backRequested()
+    }
+
     signal beginRequested()
 
     color: theme.paper

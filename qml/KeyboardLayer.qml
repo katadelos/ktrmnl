@@ -38,7 +38,7 @@ Item {
 
     function insertText(text) { keyboard.insert(String(text)) }
     function deletePreviousCharacter() { keyboard.erase() }
-    function handleKeyboardAction(action) {
+    function handleAction(action) {
         return navigation.handleAction(action)
     }
     function saveValue() { root.saveRequested(editorField.text) }

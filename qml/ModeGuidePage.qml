@@ -7,6 +7,10 @@ Rectangle {
     property var translator
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
+    function handleAction(action) {
+        if (action === "select" || action === "right") finishRequested()
+    }
+
     signal finishRequested()
 
     color: theme.paper

@@ -16,6 +16,38 @@ Rectangle {
     signal choiceRequested(string itemId, var value)
     signal selectionRequested(int index)
     signal backRequested()
+    signal closeRequested()
+    signal cycleRequested(string itemId, int direction)
+
+    function menuItemSelectable(index) {
+        return index >= 0 && index < items.length
+            && String(items[index].kind || "") !== "info"
+    }
+
+    function moveMenuSelection(direction) {
+        var count = items.length
+        if (count <= 0) return
+        for (var offset = 1; offset <= count; offset++) {
+            var candidate = (selectedIndex + direction * offset + count * offset) % count
+            if (menuItemSelectable(candidate)) {
+                selectionRequested(candidate)
+                return
+            }
+        }
+    }
+
+    function handleAction(action) {
+        var item = items[selectedIndex]
+        var choice = item && item.kind === "choice"
+        if (action === "up" || action === "down")
+            moveMenuSelection(action === "up" ? -1 : 1)
+        else if (choice && ["select", "right", "left"].includes(action))
+            cycleRequested(item.id, action === "left" ? -1 : 1)
+        else if (action === "select" || action === "right") {
+            if (menuItemSelectable(selectedIndex)) activated(item.id)
+        } else if (["left", "back", "menu"].includes(action)) backRequested()
+        else if (action === "home") closeRequested()
+    }
 
     // Updating rows in place preserves their delegates across menu changes.
     // Replacing a QVariantList model rebuilds the entire scene on each entry.
@@ -29,7 +61,12 @@ Rectangle {
         if (menuRows.count > items.length)
             menuRows.remove(items.length, menuRows.count - items.length)
     }
-    onItemsChanged: syncRows()
+    onItemsChanged: {
+        syncRows()
+        var index = Math.max(0, Math.min(selectedIndex, items.length - 1))
+        selectionRequested(index)
+        if (!menuItemSelectable(index)) moveMenuSelection(1)
+    }
     Component.onCompleted: syncRows()
 
     color: theme.paper

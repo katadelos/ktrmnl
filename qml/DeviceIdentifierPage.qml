@@ -9,6 +9,10 @@ Rectangle {
     property string caption: ""
     readonly property string activeLanguage: translator
         ? String(translator.language) : "en"
+    function handleAction(action) {
+        if (["select", "right", "back", "left", "menu"].includes(action)) backRequested()
+    }
+
     signal backRequested()
 
     color: theme.paper
