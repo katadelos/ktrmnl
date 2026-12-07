@@ -6,7 +6,6 @@ import unittest
 from enum import IntEnum
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
 from PyQt5.QtCore import QCoreApplication, QEventLoop, QTimer
 
@@ -96,21 +95,14 @@ class WifiLifecycleTests(unittest.TestCase):
         cls.application = QCoreApplication.instance() or QCoreApplication([])
 
     def setUp(self):
-        modules = patch.dict(
-            "sys.modules",
-            {
-                "ereader_hal": SimpleNamespace(
-                    WifiConfig=SimpleNamespace, WifiSecurity=_Security
-                ),
-            },
-        )
-        modules.start()
-        self.addCleanup(modules.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.device = _Device()
         self.wifi = WifiManager(
             KtrmnlConfig(Path(self.directory.name) / "config.json"),
-            SimpleNamespace(new_device=lambda: self.device),
+            SimpleNamespace(
+                new_device=lambda: self.device,
+                wifi_profile_types=lambda: (SimpleNamespace, _Security),
+            ),
         )
         self.wait_idle()
 

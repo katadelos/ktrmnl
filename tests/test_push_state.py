@@ -110,6 +110,7 @@ class _Device:
 
 
 class _Wifi(QObject):
+    radioPowerChanged = pyqtSignal()
     statusChanged = pyqtSignal()
     stateChanged = pyqtSignal()
     connectedChanged = pyqtSignal()

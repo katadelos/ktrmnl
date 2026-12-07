@@ -109,7 +109,17 @@ class HeadlessController(QObject):
                 "darkMode": self.controller.darkMode,
                 "displayInverted": self.display.nightMode,
             },
-            "wifi": self.wifi.snapshot(),
+            "wifi": {
+                "available": self.wifi.available,
+                "status": self.wifi.statusText,
+                "scanning": self.wifi.scanning,
+                "connecting": self.wifi.connecting,
+                "connected": self.wifi.connected,
+                "connected_ssid": self.wifi.connectedSsid,
+                "ip_address": self.wifi.ipAddress,
+                "signal_strength": self.wifi.signalStrength,
+                "networks": self.wifi.networks,
+            },
         }
 
     @pyqtSlot(int)

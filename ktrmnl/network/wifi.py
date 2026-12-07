@@ -8,7 +8,6 @@ from typing import Any, Dict, List
 from PyQt5.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from ktrmnl.config.store import KtrmnlConfig
-from ktrmnl.device.hal import EreaderClient
 
 LOGGER = logging.getLogger("ktrmnl.wifi")
 _SECURITY = {
@@ -57,9 +56,10 @@ class WifiManager(QObject):
     statusChanged = pyqtSignal()
     selectedNetworkChanged = pyqtSignal()
     connectedChanged = pyqtSignal()
+    radioPowerChanged = pyqtSignal()
     _operationFinished = pyqtSignal(object, object, object)
 
-    def __init__(self, config: KtrmnlConfig, hal: EreaderClient, parent=None):
+    def __init__(self, config: KtrmnlConfig, hal, parent=None):
         super().__init__(parent)
         self.config, self.hal = config, hal
         self._operation = WifiOperation.IDLE
@@ -109,6 +109,14 @@ class WifiManager(QObject):
     def connected(self):
         return self._link is WifiLink.CONNECTED
 
+    @pyqtProperty(bool, notify=radioPowerChanged)
+    def radioPowered(self):
+        return self._link in {
+            WifiLink.CONNECTED,
+            WifiLink.CONNECTING,
+            WifiLink.DISCONNECTED,
+        }
+
     @pyqtProperty(str, notify=statusChanged)
     def statusText(self):
         return self._status_text
@@ -150,9 +158,10 @@ class WifiManager(QObject):
         if self._polling in {WifiPolling.PAUSED, WifiPolling.CLOSED}:
             return False
         # The serial executor finishes the poll first. Its superseded result
-        # is ignored, and the connection supplies a fresh status of its own.
+        # is ignored, and the foreground operation supplies a fresh status.
         supersedes_poll = (
-            name is WifiOperation.CONNECT and self._operation is WifiOperation.STATUS
+            name in {WifiOperation.SCAN, WifiOperation.CONNECT, WifiOperation.RADIO}
+            and self._operation is WifiOperation.STATUS
         )
         if self.operation_busy and not supersedes_poll:
             return False
@@ -210,6 +219,7 @@ class WifiManager(QObject):
         self.stateChanged.emit()
 
     def _set_link(self, link, ssid="", address="", signal=0):
+        was_powered = self.radioPowered
         previous = (self.connected, self._connected_ssid)
         self._link = link
         self._connected_ssid = ssid if self.connected else ""
@@ -218,6 +228,8 @@ class WifiManager(QObject):
         self._mark_connected_network()
         if self.connected and self._polling is WifiPolling.RECOVERING:
             self._finish_recovery()
+        if was_powered != self.radioPowered:
+            self.radioPowerChanged.emit()
         if previous != (self.connected, self._connected_ssid):
             self.connectedChanged.emit()
         self.stateChanged.emit()
@@ -328,13 +340,12 @@ class WifiManager(QObject):
         self.selectedNetworkChanged.emit()
 
     def _connection_profile_id(self, device, ssid, security_name, password):
-        from ereader_hal import WifiConfig, WifiSecurity
-
         profiles = self._profile_ids(device.wifi_list_networks())
         saved_id = profiles.get((ssid, security_name))
         if saved_id is not None and not password:
             return saved_id
 
+        WifiConfig, WifiSecurity = self.hal.wifi_profile_types()
         security = {
             "Open": WifiSecurity.OPEN,
             "WPA2": WifiSecurity.WPA_PSK,

@@ -60,7 +60,6 @@ FocusScope {
         wifiBackend.connectNetwork(
             String(network.ssid), Boolean(network.secured) ? "simulator" : ""
         )
-        controller.refreshDeviceStatus()
     }
 
     function openPage(page) {
@@ -781,25 +780,29 @@ FocusScope {
                     height: Math.round(42 * root.hostScale)
                     spacing: Math.round(7 * root.hostScale)
 
-                    Rectangle {
-                        width: wifiActions.width
-                        height: parent.height
-                        radius: Math.round(8 * root.hostScale)
-                        color: wifiBackend.radioPowered ? root.selectedColor : root.cardColor
-                        border.color: wifiBackend.radioPowered ? root.selectedColor : root.lineColor
-                        border.width: 1
+                    Repeater {
+                        model: [wifiBackend.radioPowered ? "Radio on" : "Radio off", "Scan"]
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: wifiBackend.radioPowered ? "Radio on" : "Radio off"
-                            color: wifiBackend.radioPowered ? root.selectedInk : root.inkColor
-                            font.family: root.headingFont
-                            font.pixelSize: Math.round(14 * root.hostScale)
-                        }
+                        Rectangle {
+                            width: (wifiActions.width - wifiActions.spacing) / 2
+                            height: wifiActions.height
+                            radius: Math.round(8 * root.hostScale)
+                            readonly property bool selected: index === 0 && wifiBackend.radioPowered
+                            color: selected ? root.selectedColor : root.cardColor
+                            border.color: selected ? root.selectedColor : root.lineColor
 
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: controller.toggleWifi()
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData
+                                color: parent.selected ? root.selectedInk : root.inkColor
+                                font.family: root.headingFont
+                                font.pixelSize: Math.round(14 * root.hostScale)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: index === 0 ? controller.toggleWifi() : wifiBackend.scan()
+                            }
                         }
                     }
 

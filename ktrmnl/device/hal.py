@@ -26,6 +26,12 @@ class EreaderClient:
         self._frontlight_state = FrontlightState.STOCK
         LOGGER.info("opened e-reader HAL for %s", self._info.model)
 
+    @staticmethod
+    def wifi_profile_types():
+        from ereader_hal import WifiConfig, WifiSecurity
+
+        return WifiConfig, WifiSecurity
+
     def new_device(self):
         """A separate handle for serialized background Wi-Fi operations."""
         from ereader_hal import Capability, Device

@@ -11,8 +11,8 @@ from PyQt5.QtCore import (
 
 from ktrmnl.app.controller import KtrmnlController
 from ktrmnl.config.store import KtrmnlConfig
+from ktrmnl.network.wifi import WifiManager
 from ktrmnl.simulator.backends import SimulatorDevice, SimulatorDisplayBackend
-from ktrmnl.simulator.wifi import SimulatorWifiManager
 
 
 class SimulatorControls(QObject):
@@ -52,7 +52,7 @@ class SimulatorControls(QObject):
         device: SimulatorDevice,
         display: SimulatorDisplayBackend,
         controller: KtrmnlController,
-        wifi: "SimulatorWifiManager",
+        wifi: WifiManager,
         parent=None,
     ):
         super().__init__(parent)
@@ -60,7 +60,6 @@ class SimulatorControls(QObject):
         self.device = device
         self.display = display
         self.controller = controller
-        self.wifi = wifi
         profile = config.ui_profile(*device.display_size())
         self._text_scale = profile["text_scale"]
         self._row_height_scale = profile["menu_row_height_scale"]

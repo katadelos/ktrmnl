@@ -90,6 +90,7 @@ class KtrmnlController(QObject):
         self.content.identifyAssignedChanged.connect(self._refresh_menu)
         self.wifi.statusChanged.connect(self.statusChanged)
         self.wifi.stateChanged.connect(self.statusChanged)
+        self.wifi.radioPowerChanged.connect(self.refreshDeviceStatus)
         if self.translator is not None:
             self.translator.languageChanged.connect(self._language_changed)
         self._refresh_menu()
@@ -570,7 +571,6 @@ class KtrmnlController(QObject):
     def toggleWifi(self) -> None:
         try:
             self.wifi.toggleRadio()
-            self.refreshDeviceStatus()
         except Exception as error:
             self.content.setExternalStatus("Wi-Fi error: " + str(error), "error")
 

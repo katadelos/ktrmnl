@@ -28,6 +28,7 @@ from ktrmnl.content.controller import ContentController
 from ktrmnl.i18n import TranslationManager
 from ktrmnl.log import configure as configure_logging
 from ktrmnl.network.push import PushWebServer
+from ktrmnl.network.wifi import WifiManager
 from ktrmnl.resources import RESOURCE_ROOT
 from ktrmnl.simulator.backends import (
     SimulatorDevice,
@@ -45,7 +46,7 @@ from ktrmnl.simulator.preview import (
     ScreenshotController,
     prepare_scenario,
 )
-from ktrmnl.simulator.wifi import SimulatorWifiManager
+from ktrmnl.simulator.wifi import SimulatorRadio
 
 LOGGER = logging.getLogger("ktrmnl.simulator")
 
@@ -121,7 +122,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         model=args.fake_model,
     )
     display = SimulatorDisplayBackend(native_size, config.rotation, application)
-    wifi = SimulatorWifiManager(config, device, args.wifi_ssid, application)
+    radio = SimulatorRadio(device, args.wifi_ssid)
+    wifi = WifiManager(config, radio, application)
+    if radio.get_wifi():
+        wifi.scan()
     content = ContentController(
         config,
         device,
