@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import logging
 import os
+import secrets
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
 from PyQt5.QtCore import (
+    QLockFile,
+    QSettings,
+    QStandardPaths,
     Qt,
     QTimer,
 )
@@ -44,6 +48,27 @@ from ktrmnl.simulator.preview import (
 from ktrmnl.simulator.wifi import SimulatorWifiManager
 
 LOGGER = logging.getLogger("ktrmnl.simulator")
+
+
+def simulator_mac() -> str:
+    user_data = QStandardPaths.writableLocation(QStandardPaths.GenericDataLocation)
+    data_dir = Path(user_data) / "ktrmnl"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    lock = QLockFile(str(data_dir / "simulator-init.lock"))
+    if not lock.tryLock(5000):
+        raise OSError("Could not lock the simulator identity")
+    try:
+        settings = QSettings(str(data_dir / "simulator.ini"), QSettings.IniFormat)
+        address = settings.value("mac_address", type=str)
+        if not address:
+            address = (b"\x02" + secrets.token_bytes(5)).hex(":").upper()
+            settings.setValue("mac_address", address)
+            settings.sync()
+        if settings.status() != QSettings.NoError:
+            raise OSError("Could not access the simulator Wi-Fi MAC address")
+        return address
+    finally:
+        lock.unlock()
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -120,6 +145,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         write_scenario_content(scenario_image_path, logical_size)
 
     device = SimulatorDevice(
+        mac_address=simulator_mac(),
         display_size=native_size,
         battery_percent=args.battery_percent,
         battery_status=args.battery_status,

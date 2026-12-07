@@ -23,6 +23,7 @@ class SimulatorDevice:
         display_size: Tuple[int, int],
         battery_percent: int,
         battery_status: str,
+        mac_address: str,
         radio_powered: bool,
         board: str,
         model: str,
@@ -31,6 +32,7 @@ class SimulatorDevice:
         self._battery_percent = int(battery_percent)
         self._battery_status = str(battery_status)
         self._radio_powered = bool(radio_powered)
+        self._mac_address = mac_address
         self._board = str(board)
         self._model = str(model)
 
@@ -82,7 +84,7 @@ class SimulatorDevice:
         pass
 
     def mac_address(self) -> str:
-        return "02:00:00:00:00:42"
+        return self._mac_address
 
     def close(self) -> None:
         pass

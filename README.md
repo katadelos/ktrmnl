@@ -146,6 +146,8 @@ uv run pre-commit install
 
 Use `--controls` to open the simulator's display and content controls, or
 `--config /tmp/ktrmnl-preview.json` for a separate set of preview settings.
+All simulator profiles under the same local user account share one Wi-Fi MAC
+address. It stays the same when you restart the simulator or reset its settings.
 
 Run formatting, lint, and dead-code checks with
 `uv run pre-commit run --all-files`. Run the Python tests with
