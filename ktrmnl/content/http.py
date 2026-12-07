@@ -26,6 +26,7 @@ LOGGER = logging.getLogger("ktrmnl.content")
 CONNECT_TIMEOUT_SECONDS = 3.05
 READ_TIMEOUT_SECONDS = 15.0
 SPECIAL_FUNCTION_HEADER = "Special-Function"
+_REQUEST_NAMES = {"display": "TRMNL", "setup": "TRMNL setup", "image": "image"}
 
 
 def _log_transport_error(operation: str, error: BaseException) -> None:
@@ -90,6 +91,43 @@ class SetupIdentity:
 DisplayFetchOutcome = Union[DisplayFetchResult, DisplayFetchFailure]
 MetadataOutcome = Union[DisplayMetadata, DisplayFetchFailure]
 SetupIdentityOutcome = Union[SetupIdentity, DisplayFetchFailure]
+
+
+def _image_url(payload: dict, base_url: str) -> str:
+    image_url = payload.get("image_url")
+    if not isinstance(image_url, str) or not image_url.strip():
+        raise ValueError("TRMNL response has no valid image_url")
+    try:
+        return urljoin(base_url, image_url.strip())
+    except ValueError:
+        raise ValueError("TRMNL response has no valid image_url") from None
+
+
+def _parse_identify(payload: dict, base_url: str) -> DisplayMetadata:
+    if payload.get("status", 0) != 0 or payload.get("action") != "identify":
+        raise ValueError("TRMNL did not confirm Identify")
+    # Stock firmware keeps its normal refresh interval after Identify.
+    return DisplayMetadata(_image_url(payload, base_url), None, "")
+
+
+def _parse_dashboard(payload: dict, base_url: str) -> DisplayMetadata:
+    image_url = _image_url(payload, base_url)
+    refresh_value = payload.get("refresh_rate")
+    try:
+        refresh_rate = int(refresh_value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("TRMNL refresh_rate must be a positive integer") from None
+    if isinstance(refresh_value, bool) or refresh_rate <= 0:
+        raise ValueError("TRMNL refresh_rate must be a positive integer")
+
+    special_function = payload.get("special_function")
+    if special_function is None:
+        special_function = ""
+    if not isinstance(special_function, str):
+        raise ValueError("TRMNL special_function must be a string")
+    return DisplayMetadata(
+        image_url, min(86400, refresh_rate), special_function.strip().lower()
+    )
 
 
 class WorkerState(Enum):
@@ -176,44 +214,18 @@ class RequestsWorker(QObject):
         if isinstance(metadata, DisplayFetchFailure):
             return metadata
 
-        try:
-            image_response = self._session.get(
-                metadata.image_url, timeout=self._timeouts
-            )
-            image_response.raise_for_status()
-        except requests.Timeout as error:
-            _log_transport_error("image", error)
-            return DisplayFetchFailure("offline", "image download timed out")
-        except requests.ConnectionError as error:
-            _log_transport_error("image", error)
-            return DisplayFetchFailure("offline", "image server is unreachable")
-        except requests.HTTPError as error:
-            status = getattr(error.response, "status_code", 0)
-            return DisplayFetchFailure(
-                "error", f"image server returned HTTP {status or 'error'}"
-            )
-        except requests.RequestException:
-            return DisplayFetchFailure("error", "image download failed")
+        image_response = self._get("image", metadata.image_url)
+        if isinstance(image_response, DisplayFetchFailure):
+            return image_response
 
-        data = bytes(image_response.content)
+        data = image_response.content
         try:
             image_info = validate_image_bytes(data)
+            destination = self._cache_image(data, image_info.suffix)
         except ImageValidationError as error:
             return DisplayFetchFailure(
                 "error", "invalid downloaded image: " + str(error)
             )
-        digest = hashlib.sha256(data).hexdigest()
-        destination = self._cache_dir / (digest + image_info.suffix)
-        try:
-            self._cache_dir.mkdir(parents=True, exist_ok=True)
-            if not destination.exists():
-                temporary = destination.with_suffix(destination.suffix + ".tmp")
-                temporary.write_bytes(data)
-                temporary.replace(destination)
-            else:
-                # Keep a reused dashboard among the recent images when Identify is fetched.
-                destination.touch()
-            self._prune_cache()
         except OSError:
             return DisplayFetchFailure("error", "downloaded image could not be cached")
         friendly_id = ""
@@ -240,45 +252,15 @@ class RequestsWorker(QObject):
         setup_url: str,
         headers: Dict[str, str],
     ) -> SetupIdentityOutcome:
-        with self._lock:
-            if self._state is not WorkerState.OPEN:
-                return DisplayFetchFailure("error", "request was cancelled")
         identity_headers = {
             key: headers[key]
             for key in ("ID", "Model", "User-Agent")
             if key in headers and headers[key]
         }
-        try:
-            response = self._session.get(
-                setup_url,
-                headers=identity_headers,
-                timeout=self._timeouts,
-            )
-            response.raise_for_status()
-        except requests.Timeout as error:
-            _log_transport_error("setup", error)
-            return DisplayFetchFailure("offline", "TRMNL setup request timed out")
-        except requests.ConnectionError as error:
-            _log_transport_error("setup", error)
-            return DisplayFetchFailure("offline", "TRMNL setup server is unreachable")
-        except requests.HTTPError as error:
-            status = getattr(error.response, "status_code", 0)
-            return DisplayFetchFailure(
-                "error", f"TRMNL setup server returned HTTP {status or 'error'}"
-            )
-        except requests.RequestException:
-            return DisplayFetchFailure("error", "TRMNL setup request failed")
-
-        try:
-            payload = response.json()
-        except (TypeError, ValueError):
-            return DisplayFetchFailure(
-                "error", "TRMNL setup response is not valid JSON"
-            )
-        if not isinstance(payload, dict):
-            return DisplayFetchFailure(
-                "error", "TRMNL setup response must be a JSON object"
-            )
+        reply = self._get_json("setup", setup_url, identity_headers)
+        if isinstance(reply, DisplayFetchFailure):
+            return reply
+        _, payload = reply
         status = payload.get("status")
         if status == 404:
             return DisplayFetchFailure("pairing", "Wi-Fi MAC address is not registered")
@@ -302,78 +284,72 @@ class RequestsWorker(QObject):
         display_url: str,
         headers: Dict[str, str],
     ) -> MetadataOutcome:
-        with self._lock:
-            if self._state is not WorkerState.OPEN:
-                return DisplayFetchFailure("error", "request was cancelled")
+        reply = self._get_json("display", display_url, headers)
+        if isinstance(reply, DisplayFetchFailure):
+            return reply
+        base_url, payload = reply
         try:
-            response = self._session.get(
-                display_url, headers=headers, timeout=self._timeouts
-            )
+            if headers.get(SPECIAL_FUNCTION_HEADER) == "identify":
+                return _parse_identify(payload, base_url)
+            return _parse_dashboard(payload, base_url)
+        except ValueError as error:
+            return DisplayFetchFailure("error", str(error))
+
+    def _get(
+        self, operation: str, url: str, headers: Optional[Mapping[str, str]] = None
+    ) -> Union[requests.Response, DisplayFetchFailure]:
+        name = _REQUEST_NAMES[operation]
+        action = "image download" if operation == "image" else f"{name} request"
+        try:
+            response = self._session.get(url, headers=headers, timeout=self._timeouts)
             response.raise_for_status()
+            return response
         except requests.Timeout as error:
-            _log_transport_error("display", error)
-            return DisplayFetchFailure("offline", "TRMNL request timed out")
+            _log_transport_error(operation, error)
+            return DisplayFetchFailure("offline", f"{action} timed out")
         except requests.ConnectionError as error:
-            _log_transport_error("display", error)
-            return DisplayFetchFailure("offline", "TRMNL server is unreachable")
+            _log_transport_error(operation, error)
+            return DisplayFetchFailure("offline", f"{name} server is unreachable")
         except requests.HTTPError as error:
             status = getattr(error.response, "status_code", 0)
             return DisplayFetchFailure(
-                "error", f"TRMNL server returned HTTP {status or 'error'}"
+                "error", f"{name} server returned HTTP {status or 'error'}"
             )
         except requests.RequestException:
-            return DisplayFetchFailure("error", "TRMNL request failed")
+            return DisplayFetchFailure("error", f"{action} failed")
 
+    def _get_json(
+        self, operation: str, url: str, headers: Mapping[str, str]
+    ) -> Union[tuple[str, dict], DisplayFetchFailure]:
+        with self._lock:
+            if self._state is not WorkerState.OPEN:
+                return DisplayFetchFailure("error", "request was cancelled")
+        response = self._get(operation, url, headers)
+        if isinstance(response, DisplayFetchFailure):
+            return response
+        name = _REQUEST_NAMES[operation]
         try:
             payload = response.json()
         except (TypeError, ValueError):
-            return DisplayFetchFailure("error", "TRMNL response is not valid JSON")
+            return DisplayFetchFailure("error", f"{name} response is not valid JSON")
         if not isinstance(payload, dict):
-            return DisplayFetchFailure("error", "TRMNL response must be a JSON object")
-        identifying = headers.get(SPECIAL_FUNCTION_HEADER) == "identify"
-        if identifying and (
-            payload.get("status", 0) != 0 or payload.get("action") != "identify"
-        ):
-            return DisplayFetchFailure("error", "TRMNL did not confirm Identify")
-        image_url = payload.get("image_url")
-        if not isinstance(image_url, str) or not image_url.strip():
-            return DisplayFetchFailure("error", "TRMNL response has no valid image_url")
-        resolved_image_url = urljoin(response.url, image_url.strip())
-        if identifying:
-            # Stock firmware keeps its normal refresh interval after Identify.
-            return DisplayMetadata(resolved_image_url, None, "")
+            return DisplayFetchFailure(
+                "error", f"{name} response must be a JSON object"
+            )
+        return response.url, payload
 
-        refresh_value = payload.get("refresh_rate")
-        if isinstance(refresh_value, bool):
-            return DisplayFetchFailure(
-                "error", "TRMNL refresh_rate must be a positive integer"
-            )
-        try:
-            refresh_rate = int(refresh_value)
-        except (TypeError, ValueError):
-            return DisplayFetchFailure(
-                "error", "TRMNL refresh_rate must be a positive integer"
-            )
-        if refresh_rate <= 0:
-            return DisplayFetchFailure(
-                "error", "TRMNL refresh_rate must be a positive integer"
-            )
-        refresh_rate = min(86400, refresh_rate)
-
-        special_value = payload.get("special_function")
-        if special_value is None:
-            special_function = ""
-        elif isinstance(special_value, str):
-            special_function = special_value.strip().lower()
+    def _cache_image(self, data: bytes, suffix: str) -> Path:
+        self._cache_dir.mkdir(parents=True, exist_ok=True)
+        destination = self._cache_dir / (hashlib.sha256(data).hexdigest() + suffix)
+        if destination.exists():
+            # Keep a reused dashboard among the recent images when Identify is fetched.
+            destination.touch()
         else:
-            return DisplayFetchFailure(
-                "error", "TRMNL special_function must be a string"
-            )
-        return DisplayMetadata(
-            image_url=resolved_image_url,
-            refresh_rate=refresh_rate,
-            special_function=special_function,
-        )
+            temporary = destination.with_suffix(destination.suffix + ".tmp")
+            temporary.write_bytes(data)
+            temporary.replace(destination)
+        self._prune_cache()
+        return destination
 
     def _prune_cache(self) -> None:
         try:

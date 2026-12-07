@@ -126,6 +126,7 @@ class RequestsWorkerTests(unittest.TestCase):
         *,
         read_timeout: float = 1.0,
         discover_identity: bool = False,
+        identify: bool = False,
     ):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -150,6 +151,7 @@ class RequestsWorkerTests(unittest.TestCase):
                 "ID": "00:11:22:33:44:55",
                 "png-width": "800",
                 "png-height": "600",
+                **({"Special-Function": "identify"} if identify else {}),
             },
             fixture.setup_url if discover_identity else "",
         )
@@ -273,6 +275,37 @@ class RequestsWorkerTests(unittest.TestCase):
             fixture.paths, ["/api/display", "/api/image.png", "/api/setup"]
         )
         self.assertNotIn("access-token", fixture.setup_headers)
+
+    def test_identify_requires_confirmation_and_keeps_the_dashboard_interval(
+        self,
+    ) -> None:
+        with _Fixture() as fixture:
+            unconfirmed = self._fetch(fixture, identify=True)
+            self.assertEqual(
+                unconfirmed,
+                DisplayFetchFailure("error", "TRMNL did not confirm Identify"),
+            )
+            self.assertEqual(fixture.paths, ["/api/display"])
+            fixture.display_body = b'{"action":"identify","image_url":"image.png"}'
+            confirmed = self._fetch(fixture, identify=True)
+            self.assertIsInstance(confirmed, DisplayFetchResult)
+            self.assertIsNone(confirmed.refresh_rate)
+            self.assertEqual(confirmed.special_function, "")
+
+    def test_setup_distinguishes_an_unregistered_mac_from_an_http_404(self) -> None:
+        with _Fixture() as fixture, tempfile.TemporaryDirectory() as temporary:
+            worker = RequestsWorker(Path(temporary))
+            self.addCleanup(worker.close)
+            fixture.setup_body = b'{"status":404}'
+            self.assertEqual(
+                worker._fetch_setup_identity(fixture.setup_url, {}),
+                DisplayFetchFailure("pairing", "Wi-Fi MAC address is not registered"),
+            )
+            fixture.setup_status = 404
+            self.assertEqual(
+                worker._fetch_setup_identity(fixture.setup_url, {}),
+                DisplayFetchFailure("error", "TRMNL setup server returned HTTP 404"),
+            )
 
     def test_content_fetch_keeps_image_when_identity_discovery_fails(self) -> None:
         with _Fixture() as fixture:
