@@ -8,7 +8,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Dict, Mapping, Optional, Union
+from typing import Dict, Mapping, Optional
 from urllib.parse import urljoin
 
 import requests
@@ -88,9 +88,10 @@ class SetupIdentity:
     api_key: str = field(repr=False)
 
 
-DisplayFetchOutcome = Union[DisplayFetchResult, DisplayFetchFailure]
-MetadataOutcome = Union[DisplayMetadata, DisplayFetchFailure]
-SetupIdentityOutcome = Union[SetupIdentity, DisplayFetchFailure]
+class TrmnlRequestError(Exception):
+    def __init__(self, presentation_state: str, detail: str):
+        super().__init__(detail)
+        self.presentation_state = presentation_state
 
 
 def _image_url(payload: dict, base_url: str) -> str:
@@ -209,34 +210,27 @@ class RequestsWorker(QObject):
         display_url: str,
         headers: Dict[str, str],
         setup_url: str = "",
-    ) -> DisplayFetchOutcome:
+    ) -> DisplayFetchResult:
         metadata = self._fetch_metadata(display_url, headers)
-        if isinstance(metadata, DisplayFetchFailure):
-            return metadata
-
-        image_response = self._get("image", metadata.image_url)
-        if isinstance(image_response, DisplayFetchFailure):
-            return image_response
-
-        data = image_response.content
+        data = self._get("image", metadata.image_url).content
         try:
             image_info = validate_image_bytes(data)
             destination = self._cache_image(data, image_info.suffix)
         except ImageValidationError as error:
-            return DisplayFetchFailure(
+            raise TrmnlRequestError(
                 "error", "invalid downloaded image: " + str(error)
-            )
+            ) from None
         except OSError:
-            return DisplayFetchFailure("error", "downloaded image could not be cached")
+            raise TrmnlRequestError(
+                "error", "downloaded image could not be cached"
+            ) from None
         friendly_id = ""
         if setup_url:
-            identity = self._fetch_setup_identity(setup_url, headers)
-            if isinstance(identity, SetupIdentity):
-                friendly_id = identity.friendly_id
-            else:
+            try:
+                friendly_id = self._fetch_setup_identity(setup_url, headers).friendly_id
+            except TrmnlRequestError as error:
                 LOGGER.warning(
-                    "TRMNL friendly ID discovery failed after content fetch: %s",
-                    identity.detail,
+                    "TRMNL friendly ID discovery failed after content fetch: %s", error
                 )
         return DisplayFetchResult(
             path=destination,
@@ -251,27 +245,24 @@ class RequestsWorker(QObject):
         self,
         setup_url: str,
         headers: Dict[str, str],
-    ) -> SetupIdentityOutcome:
+    ) -> SetupIdentity:
         identity_headers = {
             key: headers[key]
             for key in ("ID", "Model", "User-Agent")
             if key in headers and headers[key]
         }
-        reply = self._get_json("setup", setup_url, identity_headers)
-        if isinstance(reply, DisplayFetchFailure):
-            return reply
-        _, payload = reply
+        _, payload = self._get_json("setup", setup_url, identity_headers)
         status = payload.get("status")
         if status == 404:
-            return DisplayFetchFailure("pairing", "Wi-Fi MAC address is not registered")
+            raise TrmnlRequestError("pairing", "Wi-Fi MAC address is not registered")
         if status not in (None, 200):
-            return DisplayFetchFailure("error", "TRMNL declined the setup request")
+            raise TrmnlRequestError("error", "TRMNL declined the setup request")
         try:
             friendly_id = validate_friendly_id(payload.get("friendly_id"))
         except ValueError as error:
-            return DisplayFetchFailure("error", str(error))
+            raise TrmnlRequestError("error", str(error)) from None
         if not friendly_id:
-            return DisplayFetchFailure(
+            raise TrmnlRequestError(
                 "error", "TRMNL setup response has no valid friendly_id"
             )
         api_key = payload.get("api_key")
@@ -283,21 +274,18 @@ class RequestsWorker(QObject):
         self,
         display_url: str,
         headers: Dict[str, str],
-    ) -> MetadataOutcome:
-        reply = self._get_json("display", display_url, headers)
-        if isinstance(reply, DisplayFetchFailure):
-            return reply
-        base_url, payload = reply
+    ) -> DisplayMetadata:
+        base_url, payload = self._get_json("display", display_url, headers)
         try:
             if headers.get(SPECIAL_FUNCTION_HEADER) == "identify":
                 return _parse_identify(payload, base_url)
             return _parse_dashboard(payload, base_url)
         except ValueError as error:
-            return DisplayFetchFailure("error", str(error))
+            raise TrmnlRequestError("error", str(error)) from None
 
     def _get(
         self, operation: str, url: str, headers: Optional[Mapping[str, str]] = None
-    ) -> Union[requests.Response, DisplayFetchFailure]:
+    ) -> requests.Response:
         name = _REQUEST_NAMES[operation]
         action = "image download" if operation == "image" else f"{name} request"
         try:
@@ -306,36 +294,36 @@ class RequestsWorker(QObject):
             return response
         except requests.Timeout as error:
             _log_transport_error(operation, error)
-            return DisplayFetchFailure("offline", f"{action} timed out")
+            raise TrmnlRequestError("offline", f"{action} timed out") from None
         except requests.ConnectionError as error:
             _log_transport_error(operation, error)
-            return DisplayFetchFailure("offline", f"{name} server is unreachable")
+            raise TrmnlRequestError(
+                "offline", f"{name} server is unreachable"
+            ) from None
         except requests.HTTPError as error:
             status = getattr(error.response, "status_code", 0)
-            return DisplayFetchFailure(
+            raise TrmnlRequestError(
                 "error", f"{name} server returned HTTP {status or 'error'}"
-            )
+            ) from None
         except requests.RequestException:
-            return DisplayFetchFailure("error", f"{action} failed")
+            raise TrmnlRequestError("error", f"{action} failed") from None
 
     def _get_json(
         self, operation: str, url: str, headers: Mapping[str, str]
-    ) -> Union[tuple[str, dict], DisplayFetchFailure]:
+    ) -> tuple[str, dict]:
         with self._lock:
             if self._state is not WorkerState.OPEN:
-                return DisplayFetchFailure("error", "request was cancelled")
+                raise TrmnlRequestError("error", "request was cancelled")
         response = self._get(operation, url, headers)
-        if isinstance(response, DisplayFetchFailure):
-            return response
         name = _REQUEST_NAMES[operation]
         try:
             payload = response.json()
         except (TypeError, ValueError):
-            return DisplayFetchFailure("error", f"{name} response is not valid JSON")
+            raise TrmnlRequestError(
+                "error", f"{name} response is not valid JSON"
+            ) from None
         if not isinstance(payload, dict):
-            return DisplayFetchFailure(
-                "error", f"{name} response must be a JSON object"
-            )
+            raise TrmnlRequestError("error", f"{name} response must be a JSON object")
         return response.url, payload
 
     def _cache_image(self, data: bytes, suffix: str) -> Path:
@@ -367,6 +355,8 @@ class RequestsWorker(QObject):
     def _finished(self, generation: int, future: Future) -> None:
         try:
             outcome = future.result()
+        except TrmnlRequestError as error:
+            outcome = DisplayFetchFailure(error.presentation_state, str(error))
         except Exception:
             LOGGER.exception("unexpected outgoing HTTP worker failure")
             outcome = DisplayFetchFailure("error", "unexpected HTTP worker failure")

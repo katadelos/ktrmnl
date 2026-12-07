@@ -21,6 +21,7 @@ from ktrmnl.content.http import (
     DisplayFetchResult,
     DisplayMetadata,
     RequestsWorker,
+    TrmnlRequestError,
 )
 
 PNG_1X1 = base64.b64decode(
@@ -235,6 +236,7 @@ class RequestsWorkerTests(unittest.TestCase):
                         self.subTest(operation=operation),
                         patch.object(worker._session, "get", side_effect=error),
                         self.assertLogs("ktrmnl.content", level="WARNING") as logs,
+                        self.assertRaises(TrmnlRequestError),
                     ):
                         if operation == "image":
                             with patch.object(
@@ -244,10 +246,9 @@ class RequestsWorkerTests(unittest.TestCase):
                                     "https://" + secret, 60, ""
                                 ),
                             ):
-                                outcome = fetch()
+                                fetch()
                         else:
-                            outcome = fetch()
-                    self.assertIsInstance(outcome, DisplayFetchFailure)
+                            fetch()
                     output = "\n".join(logs.output)
                     self.assertIn("operation=" + operation, output)
                     self.assertIn("NewConnectionError", output)
@@ -296,14 +297,19 @@ class RequestsWorkerTests(unittest.TestCase):
         with _Fixture() as fixture, tempfile.TemporaryDirectory() as temporary:
             worker = RequestsWorker(Path(temporary))
             self.addCleanup(worker.close)
+            results = QSignalSpy(worker.resultReady)
             fixture.setup_body = b'{"status":404}'
+            worker.provision(1, fixture.setup_url, {})
+            self.assertTrue(results.wait(2000))
             self.assertEqual(
-                worker._fetch_setup_identity(fixture.setup_url, {}),
+                results[-1][1],
                 DisplayFetchFailure("pairing", "Wi-Fi MAC address is not registered"),
             )
             fixture.setup_status = 404
+            worker.provision(1, fixture.setup_url, {})
+            self.assertTrue(results.wait(2000))
             self.assertEqual(
-                worker._fetch_setup_identity(fixture.setup_url, {}),
+                results[-1][1],
                 DisplayFetchFailure("error", "TRMNL setup server returned HTTP 404"),
             )
 
