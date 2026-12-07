@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A Qt Quick TRMNL client for stock Kindle and Kobo firmware"
 requires-python = ">=3.9"
 dependencies = [
-    "eboard @ git+ssh://git@github.com/katadelos/eboard.git@ec3b887f6ee3255da78bd5fa3dc85797bcb911ec",
+    "eboard @ git+ssh://git@github.com/katadelos/eboard.git@b0d6e1c85b12ffa06ba5bc1a06fda76df5f7558f",
     "PyQt5==5.15.11",
     "requests>=2.32.4,<3",
 ]

@@ -15,6 +15,7 @@ Rectangle {
     function conceal() { privacy = TextEntry.Masked }
     function toggleReveal() { privacy = revealed ? TextEntry.Masked : TextEntry.Revealed }
     property bool numeric: false
+    property bool deviceIdInput: false
     property string unitText: ""
     property bool invalid: false
     property bool navigationSelected: false
@@ -50,7 +51,9 @@ Rectangle {
         maximumLength: root.maximumLength
         echoMode: root.secret && !root.revealed ? TextInput.Password : TextInput.Normal
         passwordMaskDelay: 0
-        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+        inputMask: root.deviceIdInput ? ">NNNNNN" : ""
+        inputMethodHints: Qt.ImhNoPredictiveText
+            | (root.deviceIdInput ? Qt.ImhUppercaseOnly | Qt.ImhLatinOnly : Qt.ImhNoAutoUppercase)
             | (root.secret ? Qt.ImhSensitiveData | Qt.ImhHiddenText : 0)
             | (root.numeric ? Qt.ImhDigitsOnly : 0)
         onActiveFocusChanged: if (activeFocus) root.activated()

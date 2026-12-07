@@ -267,7 +267,7 @@ wheels = [
 [[package]]
 name = "eboard"
 version = "0.1.2"
-source = { git = "ssh://git@github.com/katadelos/eboard.git?rev=ec3b887f6ee3255da78bd5fa3dc85797bcb911ec#ec3b887f6ee3255da78bd5fa3dc85797bcb911ec" }
+source = { git = "ssh://git@github.com/katadelos/eboard.git?rev=b0d6e1c85b12ffa06ba5bc1a06fda76df5f7558f#b0d6e1c85b12ffa06ba5bc1a06fda76df5f7558f" }
 dependencies = [
     { name = "pyqt5" },
 ]
@@ -321,7 +321,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "eboard", git = "ssh://git@github.com/katadelos/eboard.git?rev=ec3b887f6ee3255da78bd5fa3dc85797bcb911ec" },
+    { name = "eboard", git = "ssh://git@github.com/katadelos/eboard.git?rev=b0d6e1c85b12ffa06ba5bc1a06fda76df5f7558f" },
     { name = "pyqt5", specifier = "==5.15.11" },
     { name = "requests", specifier = ">=2.32.4,<3" },
 ]

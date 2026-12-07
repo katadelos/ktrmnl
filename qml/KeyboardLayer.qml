@@ -86,6 +86,7 @@ Item {
         translator: root.translator
         secret: root.secret
         numeric: root.numberInput
+        deviceIdInput: Boolean(root.definition.deviceIdInput)
         unitText: root.numberInput ? String(root.definition.unitText) : ""
         invalid: root.errorText.length > 0
         navigationSelected: navigation.focusZone === "field"
